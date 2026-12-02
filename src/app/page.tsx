@@ -65,12 +65,6 @@ function formatUsd(value: number): string {
 }
 
 
-const tokens = [
-  { name: "Bonk", symbol: "BONK", price: "$0.0000214", change: "+12.8%", volume: "$42.6M", positive: true, icon: "🐶" },
-  { name: "Jupiter", symbol: "JUP", price: "$0.6842", change: "+8.42%", volume: "$18.3M", positive: true, icon: "🪐" },
-  { name: "Raydium", symbol: "RAY", price: "$2.184", change: "-3.21%", volume: "$12.8M", positive: false, icon: "☀️" },
-  { name: "Pudgy Penguins", symbol: "PENGU", price: "$0.01482", change: "+5.67%", volume: "$9.4M", positive: true, icon: "🐧" },
-];
 
 const navItems = [
   { label: "Overview", icon: LayoutDashboard },
@@ -311,7 +305,7 @@ export default function Home() {
               </div>
               <div className="flex items-center gap-2 self-start rounded-lg border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-[10px] text-amber-300 sm:self-auto">
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                DEMO DATA · NOT LIVE
+                LIVE FEEDS · RECORDED ANALYTICS
               </div>
             </div>
 

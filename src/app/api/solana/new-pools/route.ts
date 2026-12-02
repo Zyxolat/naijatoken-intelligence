@@ -1,8 +1,9 @@
 
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 import { getCoinGeckoData } from "@/lib/coingecko/client";
 
 export async function GET() {
+  await connection();
   try {
     const data = await getCoinGeckoData(
       "/onchain/networks/solana/new_pools?include=base_token%2Cdex&page=1"
