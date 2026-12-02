@@ -55,6 +55,29 @@ type LiquidityHistoryResponse = {
   }[];
 };
 
+type SurvivalResponse = {
+  success: boolean;
+  summary: {
+    collectionRuns: number;
+    baselinePools: number;
+    latestCollection: {
+      started_at: string;
+      status: string;
+      requested_count: number;
+      observed_count: number;
+    } | null;
+  };
+  cohorts: {
+    label: string;
+    days: number;
+    status: "pending" | "evaluating";
+    eligiblePools: number;
+    reobservedPools: number;
+    unresolvedPools: number;
+    reobservationRate: number | null;
+  }[];
+};
+
 function formatUsd(value: number): string {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -106,6 +129,8 @@ export default function Home() {
   const [analyticsError, setAnalyticsError] = useState(false);
   const [liquidityHistory, setLiquidityHistory] = useState<LiquidityHistoryResponse["history"]>([]);
   const [historyError, setHistoryError] = useState(false);
+  const [survival, setSurvival] = useState<SurvivalResponse | null>(null);
+  const [survivalError, setSurvivalError] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -168,8 +193,38 @@ export default function Home() {
       }
     }
 
+    async function loadSurvival() {
+      try {
+        const response = await fetch("/api/analytics/survival", {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+
+        if (!response.ok) {
+          throw new Error("Survival analytics request failed");
+        }
+
+        const result: SurvivalResponse = await response.json();
+
+        if (!result.success || !Array.isArray(result.cohorts)) {
+          throw new Error("Survival analytics response was unsuccessful");
+        }
+
+        setSurvival(result);
+        setSurvivalError(false);
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") {
+          return;
+        }
+
+        console.error("Survival analytics error:", error);
+        setSurvivalError(true);
+      }
+    }
+
     loadAnalytics();
     loadLiquidityHistory();
+    loadSurvival();
 
     return () => controller.abort();
   }, []);
@@ -185,6 +240,14 @@ export default function Home() {
     liquidity: point.totalLiquidityUsd,
     poolsObserved: point.poolsObserved,
   }));
+
+  const survivalCohorts = survival?.cohorts ?? [
+    { label: "7-day", days: 7, status: "pending" as const, eligiblePools: 0, reobservedPools: 0, unresolvedPools: 0, reobservationRate: null },
+    { label: "30-day", days: 30, status: "pending" as const, eligiblePools: 0, reobservedPools: 0, unresolvedPools: 0, reobservationRate: null },
+    { label: "90-day", days: 90, status: "pending" as const, eligiblePools: 0, reobservedPools: 0, unresolvedPools: 0, reobservationRate: null },
+  ];
+
+  const thirtyDayCohort = survivalCohorts.find((cohort) => cohort.days === 30);
 
   const metricStatus = analytics
     ? "Live data · Supabase observations"
@@ -427,32 +490,57 @@ export default function Home() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-semibold text-white">Survival Intelligence</p>
-                    <p className="mt-1 text-xs text-slate-500">Real-time pool monitoring · Building cohort history</p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Confirmed pool re-observation · Supabase audit data
+                    </p>
                   </div>
                   <Activity size={18} className="text-emerald-400" />
                 </div>
+
                 <div className="mt-6 rounded-xl border border-amber-400/15 bg-amber-400/5 p-4">
-                  <p className="text-xs text-slate-400">30-day observed survival rate</p>
-                  <p className="mt-2 text-2xl font-bold text-white">Insufficient data</p>
-                  <p className="mt-2 text-[10px] text-amber-300">Collecting observations · calculation not yet available</p>
+                  <p className="text-xs text-slate-400">30-day confirmed re-observation rate</p>
+                  <p className="mt-2 text-2xl font-bold text-white">
+                    {survivalError
+                      ? "Unavailable"
+                      : thirtyDayCohort?.reobservationRate != null
+                        ? `${thirtyDayCohort.reobservationRate}%`
+                        : "Insufficient data"}
+                  </p>
+                  <p className="mt-2 text-[10px] text-amber-300">
+                    {survivalError
+                      ? "Unable to retrieve collection history"
+                      : `${survival?.summary.baselinePools ?? 0} baseline pools · ${survival?.summary.collectionRuns ?? 0} collection runs`}
+                  </p>
                 </div>
+
                 <div className="mt-5 space-y-5">
-                  {[
-                    { label: "7-day cohort", detail: "Awaiting 7 days of observations" },
-                    { label: "30-day cohort", detail: "Awaiting 30 days of observations" },
-                    { label: "90-day cohort", detail: "Awaiting 90 days of observations" },
-                  ].map((cohort) => (
-                    <div key={cohort.label}>
+                  {survivalCohorts.map((cohort) => (
+                    <div key={cohort.days}>
                       <div className="mb-2 flex justify-between text-xs">
-                        <span className="text-slate-400">{cohort.label}</span>
-                        <span className="font-semibold text-amber-300">Pending</span>
+                        <span className="text-slate-400">{cohort.label} cohort</span>
+                        <span className={`font-semibold ${cohort.status === "pending" ? "text-amber-300" : "text-emerald-300"}`}>
+                          {survivalError ? "Unavailable" : cohort.status === "pending" ? "Pending" : "Evaluating"}
+                        </span>
                       </div>
-                      <p className="mb-2 text-[10px] text-slate-500">{cohort.detail}</p>
-                      <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]" />
+                      <p className="mb-2 text-[10px] text-slate-500">
+                        {cohort.eligiblePools} eligible · {cohort.reobservedPools} re-observed · {cohort.unresolvedPools} unresolved
+                      </p>
+                      <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]">
+                        <div
+                          className="h-full rounded-full bg-emerald-400"
+                          style={{
+                            width: `${cohort.reobservationRate ?? 0}%`,
+                          }}
+                        />
+                      </div>
                     </div>
                   ))}
                 </div>
-                <p className="mt-6 text-[10px] leading-5 text-slate-500">Survival will be measured using observed pool activity and liquidity, with missing observations handled separately.</p>
+
+                <p className="mt-6 text-[10px] leading-5 text-slate-500">
+                  Re-observation requires a successful observation at or after each cohort horizon.
+                  Missing observations are unresolved, not proof of pool death.
+                </p>
               </div>
             </div>
 
