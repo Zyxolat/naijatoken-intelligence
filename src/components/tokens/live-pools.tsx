@@ -23,6 +23,7 @@ type Pool = {
 
 type PoolResponse = {
   success: boolean;
+  fetchedAt?: string;
   data?: Pool[];
   error?: string;
 };
@@ -49,6 +50,7 @@ function formatDate(value?: string | null) {
 
 export default function LivePools() {
   const [pools, setPools] = useState<Pool[]>([]);
+  const [fetchedAt, setFetchedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -67,7 +69,13 @@ export default function LivePools() {
         throw new Error(result.error || "Unable to load Solana pools.");
       }
 
-      setPools(result.data ?? []);
+      const uniquePools = new Map<string, Pool>();
+      for (const pool of result.data ?? []) {
+        const address = pool.attributes.address;
+        if (address) uniquePools.set(address, pool);
+      }
+      setPools([...uniquePools.values()]);
+      setFetchedAt(result.fetchedAt ?? null);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Something went wrong."
@@ -93,7 +101,10 @@ export default function LivePools() {
             Newly Discovered Solana Pools
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Live pool discovery · CoinGecko / GeckoTerminal
+            Live discovery feed · CoinGecko / GeckoTerminal
+          </p>
+          <p className="mt-1 text-[10px] text-slate-500">
+            Feed fetched: {fetchedAt ? new Date(fetchedAt).toLocaleString() : "not loaded"} · separate from historical snapshots
           </p>
         </div>
 
@@ -154,7 +165,7 @@ export default function LivePools() {
                 );
 
                 return (
-                  <tr key={pool.id} className="hover:bg-white/[0.02]">
+                  <tr key={attributes.address ?? ""} className="hover:bg-white/[0.02]">
                     <td className="px-5 py-4">
                       <p className="text-xs font-semibold text-white">
                         {attributes.name || "Unknown pool"}

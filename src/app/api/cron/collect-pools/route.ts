@@ -197,6 +197,7 @@ export async function POST(request: Request) {
           "?include=base_token%2Cdex";
 
         const result = await getCoinGeckoData(path);
+        const observedAt = new Date().toISOString();
 
         const snapshotsByPoolId = new Map<
           string,
@@ -220,7 +221,7 @@ export async function POST(request: Request) {
 
           snapshotsByPoolId.set(poolId, {
             pool_id: poolId,
-            observed_at: startedAt,
+            observed_at: observedAt,
             price_usd: asNumber(attributes.base_token_price_usd),
             price_change_24h: asNumber(priceChange.h24),
             volume_24h_usd: asNumber(volume.h24),
@@ -240,15 +241,19 @@ export async function POST(request: Request) {
 
         // Store snapshots before marking pools as observed.
         if (snapshots.length > 0) {
-          const { error } = await supabaseAdmin
+          const { data: insertedSnapshots, error } = await supabaseAdmin
             .from("pool_snapshots")
-            .insert(snapshots);
+            .upsert(snapshots, {
+              onConflict: "pool_id,observed_at",
+              ignoreDuplicates: true,
+            })
+            .select("pool_id");
 
           if (error) {
             throw new Error(`Snapshot storage failed: ${error.message}`);
           }
 
-          snapshotCount += snapshots.length;
+          snapshotCount += insertedSnapshots?.length ?? 0;
         }
 
         // 5. Mark pools confirmed by the successful API response.
@@ -257,7 +262,7 @@ export async function POST(request: Request) {
             .from("pool_collection_run_pools")
             .update({
               outcome: "observed",
-              observed_at: startedAt,
+              observed_at: observedAt,
               error_message: null,
             })
             .eq("run_id", runId)
@@ -271,8 +276,8 @@ export async function POST(request: Request) {
           const { error: poolUpdateError } = await supabaseAdmin
             .from("solana_pools")
             .update({
-              last_seen_at: startedAt,
-              updated_at: startedAt,
+              last_seen_at: observedAt,
+              updated_at: observedAt,
             })
             .in("id", observedIds);
 
@@ -396,7 +401,7 @@ export async function POST(request: Request) {
 
     console.error("Pool collection failed:", message);
 
-    await supabaseAdmin
+    const { error: runUpdateError } = await supabaseAdmin
       .from("pool_collection_runs")
       .update({
         completed_at: new Date().toISOString(),
@@ -404,6 +409,10 @@ export async function POST(request: Request) {
         error_message: message,
       })
       .eq("id", runId);
+
+    if (runUpdateError) {
+      console.error("Could not record failed collection run:", runUpdateError.message);
+    }
 
     return NextResponse.json(
       {
