@@ -1,36 +1,83 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NaijaToken Intelligence
 
-## Getting Started
+A Next.js dashboard for discovering Solana pools and analyzing stored pool observations with Supabase and CoinGecko/GeckoTerminal data.
 
-First, run the development server:
+## Features
+
+- Live newly discovered Solana pools
+- Pool and snapshot analytics
+- Liquidity history and survival cohorts
+- Explainable pool risk assessments
+- Audited collection runs for observed, omitted, and unknown outcomes
+
+## Requirements
+
+- Node.js 20+
+- A Supabase project
+- A CoinGecko Pro API key
+
+## Environment variables
+
+Create `.env.local`:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
+SUPABASE_SECRET_KEY=your-server-secret-key
+COINGECKO_API_KEY=your-coingecko-key
+COINGECKO_API_BASE_URL=https://pro-api.coingecko.com/api/v3
+CRON_SECRET=generate-a-long-random-secret
+```
+
+`SUPABASE_SECRET_KEY` is server-only and must not be exposed as a `NEXT_PUBLIC_*` variable.
+
+## Local setup
+
+```bash
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000`.
+
+Apply the Supabase migrations with the Supabase CLI or SQL editor:
+
+```bash
+supabase db push
+```
+
+## Collection cron
+
+The collector is exposed at `POST /api/cron/collect-pools` and requires authorization:
+
+```bash
+curl -X POST http://localhost:3000/api/cron/collect-pools \
+  -H "Authorization: Bearer $CRON_SECRET"
+```
+
+Configure the deployment platform to call this route periodically. A common schedule is every 15 minutes. The route records collection runs and pool outcomes in Supabase.
+
+## Commands
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run lint
+npm test
+npm run build
+npm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Data model
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The migrations create:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `solana_pools` — discovered pool metadata
+- `pool_snapshots` — successful market observations
+- `pool_collection_runs` — collection run audit records
+- `pool_collection_run_pools` — per-pool observed, omitted, or unknown outcomes
 
-## Learn More
+Missing provider responses are recorded without inferring that a pool is inactive or failed.
 
-To learn more about Next.js, take a look at the following resources:
+## Risk methodology
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Pool risk is calculated only from successful stored observations and is not a smart-contract audit or investment recommendation. The assessment requires sufficient observations and marks stale or incomplete evidence as insufficient.

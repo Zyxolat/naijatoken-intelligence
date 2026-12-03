@@ -1,24 +1,20 @@
-
 "use client";
 
 import LivePools from "@/components/tokens/live-pools";
+import PoolRiskIntelligence from "@/components/tokens/pool-risk-intelligence";
 
 import {
   Activity,
-  ArrowDownRight,
-  ArrowUpRight,
-  BarChart3,
   Bell,
-  ChevronDown,
-  CircleHelp,
+  BarChart3,
   Compass,
   Cpu,
+  Sparkles,
   Eye,
   LayoutDashboard,
   Menu,
   Search,
   ShieldAlert,
-  Sparkles,
   Wallet,
   X,
   Zap,
@@ -545,6 +541,7 @@ export default function Home() {
             </div>
 
             <LivePools />
+            <PoolRiskIntelligence />
 
             {metrics?.latestObservationAt && (
               <p className="text-[11px] text-slate-500">

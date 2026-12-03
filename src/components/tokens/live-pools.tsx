@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -79,7 +78,11 @@ export default function LivePools() {
   }
 
   useEffect(() => {
-    void loadPools();
+    const timer = window.setTimeout(() => {
+      void loadPools();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, []);
 
   return (
