@@ -2,6 +2,7 @@
 
 import LivePools from "@/components/tokens/live-pools";
 import PoolRiskIntelligence from "@/components/tokens/pool-risk-intelligence";
+import TrackedPoolDiscovery from "@/components/tokens/tracked-pool-discovery";
 
 import {
   Activity,
@@ -15,7 +16,6 @@ import {
   Menu,
   Search,
   ShieldAlert,
-  Wallet,
   X,
   Zap,
 } from "lucide-react";
@@ -345,9 +345,9 @@ export default function Home() {
               <button aria-label="Notifications" className="rounded-xl border border-white/10 p-2 text-slate-400 hover:text-white">
                 <Bell size={17} />
               </button>
-              <button className="flex items-center gap-2 rounded-xl bg-violet-500 px-3 py-2 text-xs font-semibold text-white transition hover:bg-violet-400">
-                <Wallet size={15} />
-                <span className="hidden sm:inline">Connect Wallet</span>
+              <button onClick={() => document.getElementById("tracked-pools")?.scrollIntoView({ behavior: "smooth" })} className="flex items-center gap-2 rounded-xl bg-violet-500 px-3 py-2 text-xs font-semibold text-white transition hover:bg-violet-400">
+                <Search size={15} />
+                <span className="hidden sm:inline">Explore Pools</span>
               </button>
             </div>
           </header>
@@ -539,6 +539,8 @@ export default function Home() {
                 </p>
               </div>
             </div>
+
+            <div id="tracked-pools"><TrackedPoolDiscovery /></div>
 
             <LivePools />
             <PoolRiskIntelligence />

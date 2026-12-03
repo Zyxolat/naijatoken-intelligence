@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Activity, ExternalLink, RefreshCw } from "lucide-react";
 
@@ -168,7 +169,11 @@ export default function LivePools() {
                   <tr key={attributes.address ?? ""} className="hover:bg-white/[0.02]">
                     <td className="px-5 py-4">
                       <p className="text-xs font-semibold text-white">
-                        {attributes.name || "Unknown pool"}
+                        {attributes.address ? (
+                          <Link href={`/pools/${encodeURIComponent(attributes.address)}`} className="hover:text-violet-300">
+                            {attributes.name || "Unknown pool"}
+                          </Link>
+                        ) : (attributes.name || "Unknown pool")}
                       </p>
                       <p className="mt-1 text-[10px] text-slate-500">
                         {attributes.address

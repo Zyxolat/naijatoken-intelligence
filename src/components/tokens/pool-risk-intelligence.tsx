@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, BarChart3, RefreshCw, ShieldCheck, Waves } from "lucide-react";
 import type { PoolRiskAssessment, RiskCategory } from "@/lib/risk/pool-risk";
 import type { CollectionFreshness } from "@/lib/risk/collection-freshness";
+import Link from "next/link";
 
 type RiskResponse = {
   success: boolean;
@@ -176,14 +177,14 @@ export default function PoolRiskIntelligence() {
               ) : (
                 <div className="mt-5 space-y-3">
                   {data.highestRiskPools.map((pool) => (
-                      <div key={pool.poolAddress} className="flex items-center justify-between rounded-xl border border-white/[0.06] p-3">
+                    <Link href={`/pools/${encodeURIComponent(pool.poolAddress)}`} key={pool.poolAddress} className="flex items-center justify-between rounded-xl border border-white/[0.06] p-3 hover:border-violet-400/30 hover:bg-white/[0.02]">
                       <div className="min-w-0 pr-3">
                         <p className="truncate text-xs font-semibold text-white">{pool.poolName || shortenAddress(pool.poolAddress)}</p>
                         <p className="mt-1 text-[10px] text-slate-500" title={pool.poolAddress}>{shortenAddress(pool.poolAddress)}</p>
                         <p className="mt-1 text-[10px] text-slate-500">{pool.observationCount} observations</p>
                       </div>
                       <div className="text-right"><p className="text-lg font-bold text-white">{pool.score}</p><p className="text-[9px] text-slate-500">/ 100</p></div>
-                    </div>
+                    </Link>
                   ))}
                 </div>
               )}

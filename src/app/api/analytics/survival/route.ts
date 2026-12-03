@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { calculateSurvivalCohort } from "@/lib/risk/survival-cohort";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
 type AuditRecord = {
@@ -73,39 +74,13 @@ export async function GET() {
       if (records.length < pageSize) break;
     }
 
-    const now = Date.now();
-
     const cohorts = COHORTS.map(({ days, label }) => {
-      const horizonMs = days * 24 * 60 * 60 * 1000;
-      const eligible = [...historyByPool.values()].filter(
-        (pool) => now - new Date(pool.firstObservedAt).getTime() >= horizonMs
-      );
-
-      const reobserved = eligible.filter((pool) => {
-        const threshold =
-          new Date(pool.firstObservedAt).getTime() + horizonMs;
-
-        return pool.observations.some(
-          (timestamp) => new Date(timestamp).getTime() >= threshold
-        );
-      });
-
-      const eligibleCount = eligible.length;
-      const reobservedCount = reobserved.length;
-
+      const result = calculateSurvivalCohort(historyByPool, days, new Date());
       return {
         label,
         days,
-        status: eligibleCount === 0 ? "pending" : "evaluating",
-        eligiblePools: eligibleCount,
-        reobservedPools: reobservedCount,
-        unresolvedPools: eligibleCount - reobservedCount,
-        reobservationRate:
-          eligibleCount === 0
-            ? null
-            : Number(
-                ((reobservedCount / eligibleCount) * 100).toFixed(2)
-              ),
+        status: result.eligiblePools === 0 ? "pending" : "evaluating",
+        ...result,
       };
     });
 
