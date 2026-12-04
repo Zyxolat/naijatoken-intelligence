@@ -8,6 +8,12 @@ export type PoolObservation = {
   transactions24h: unknown;
 };
 
+export type TransactionActivity = {
+  buys: number;
+  sells: number;
+  total: number;
+};
+
 export type RiskDimension = {
   key: "liquidity" | "volume" | "volatility" | "transactions" | "confidence";
   label: string;
@@ -60,7 +66,7 @@ export const POOL_RISK_METHODOLOGY = {
   weights: POOL_RISK_WEIGHTS,
   thresholds: POOL_RISK_THRESHOLDS,
   minimumEvidence:
-    "At least 2 successful observations at distinct timestamps, at least 1 valid core value pair, and a latest observation no older than 7 days.",
+    "At least 2 successful observations at distinct valid timestamps, at least 2 valid core values across liquidity, 24-hour volume, or positive price, and a latest observation no older than 7 days.",
   excludedFromScore:
     "Missing, invalid, zero, negative, and stale observations are excluded rather than treated as low or high risk.",
   limitations:
@@ -73,26 +79,33 @@ function normalizeNumber(value: unknown): number | null {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
-function normalizeTransactions(value: unknown): number | null {
-  if (typeof value === "number" || typeof value === "string") {
-    const normalized = normalizeNumber(value);
-    return normalized !== null && Number.isSafeInteger(normalized) ? normalized : null;
-  }
+export function normalizeTransactionActivity(value: unknown): TransactionActivity | null {
   if (!value || typeof value !== "object") return null;
   const root = value as Record<string, unknown>;
   const h24 = root.h24;
   if (!h24 || typeof h24 !== "object") return null;
   const window = h24 as Record<string, unknown>;
-  const buys = normalizeNumber(window.buys);
-  const sells = normalizeNumber(window.sells);
-  if (
-    buys === null ||
-    sells === null ||
-    !Number.isSafeInteger(buys) ||
-    !Number.isSafeInteger(sells)
-  ) return null;
-  const total = buys + sells;
-  return Number.isSafeInteger(total) ? total : null;
+
+  const normalizeCount = (count: unknown): number | null => {
+    if (typeof count === "number") {
+      return Number.isSafeInteger(count) && count >= 0 ? count : null;
+    }
+    if (typeof count === "string" && count.trim() !== "") {
+      const parsed = Number(count);
+      return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+    }
+    return null;
+  };
+
+  const buys = normalizeCount(window.buys);
+  const sells = normalizeCount(window.sells);
+  if (buys === null || sells === null || !Number.isSafeInteger(buys + sells)) return null;
+  return { buys, sells, total: buys + sells };
+}
+
+function normalizeTransactions(value: unknown): number | null {
+  const activity = normalizeTransactionActivity(value);
+  return activity?.total ?? null;
 }
 
 function validPositiveNumber(value: unknown): number | null {
@@ -346,4 +359,12 @@ export function assessPoolRisk(
     dimensions: [liquidityDim, volumeDim, volatilityDim, transactionDim, confidenceDim],
     summary: `${category[0].toUpperCase()}${category.slice(1)} market-risk assessment based on ${observationCount} successful observations.`,
   };
+}
+
+export function riskCategoryForScore(score: number): Exclude<RiskCategory, "insufficient"> {
+  return score <= POOL_RISK_THRESHOLDS.lowCategoryMax
+    ? "low"
+    : score <= POOL_RISK_THRESHOLDS.moderateCategoryMax
+      ? "moderate"
+      : "high";
 }

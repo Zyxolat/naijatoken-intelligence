@@ -163,7 +163,7 @@ export default function PoolRiskIntelligence() {
 
           <div className="grid gap-3 rounded-2xl border border-violet-400/15 bg-violet-400/5 p-5 text-[10px] leading-5 text-slate-400 md:grid-cols-3">
             <p className="flex gap-2"><Waves size={14} className="shrink-0 text-violet-300" />Liquidity and volume come from successful snapshot observations.</p>
-            <p className="flex gap-2"><BarChart3 size={14} className="shrink-0 text-violet-300" />{data.methodology.scoreDirection}</p>
+            <p className="flex gap-2"><BarChart3 size={14} className="shrink-0 text-violet-300" />Requires at least 2 successful observations at distinct valid timestamps, at least 2 valid core values across liquidity, 24-hour volume, or positive price, and a latest observation no older than 7 days.</p>
             <p className="flex gap-2"><ShieldCheck size={14} className="shrink-0 text-violet-300" />Market-risk intelligence is not a smart-contract or security audit.</p>
           </div>
         </>

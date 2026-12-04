@@ -470,9 +470,9 @@ export default function Home() {
                       </ResponsiveContainer>
                     </div>
                     <p className="mt-3 text-[10px] leading-5 text-amber-300">
-                      Each point covers only the pools observed in that collection run.
-                      Changes in pool coverage can affect the total; this is not a
-                      market-wide liquidity trend.
+                      Overview liquidity sums the latest valid observation for each pool.
+                      This history groups observations by collection timestamp, so populations and totals can differ.
+                      Missing liquidity is excluded; it is not treated as zero liquidity.
                     </p>
                   </>
                 ) : (
