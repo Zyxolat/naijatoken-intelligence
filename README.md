@@ -1,6 +1,28 @@
 # NaijaToken Intelligence
 
-A Next.js dashboard for discovering Solana pools and analyzing stored pool observations with Supabase and CoinGecko/GeckoTerminal data.
+A Next.js dashboard for discovering Solana pools and analyzing stored pool observations with Supabase and CoinGecko/GeckoTerminal data. It addresses a practical research gap: emerging pools often have little dependable history, and missing observations are easily mistaken for failure or safety. NaijaToken Intelligence keeps provider discovery, stored evidence, and unknown outcomes distinct.
+
+**Production demo:** https://naijatoken-intelligence.vercel.app/
+
+## Production screenshots
+
+These screenshots were captured from the working production application and show real provider and stored-observation data at capture time.
+
+### Dashboard
+
+![NaijaToken Intelligence production dashboard](docs/screenshots/dashboard.png)
+
+### Pool discovery and search
+
+![Tracked pool discovery and search](docs/screenshots/pool-discovery.png)
+
+### Individual pool detail and historical charts
+
+![Pool detail, provider attribution, and historical charts](docs/screenshots/pool-detail.png)
+
+### Explainable risk evidence
+
+![Historical risk evidence in the production dashboard](docs/screenshots/risk-evidence.png)
 
 ## Features
 
@@ -26,10 +48,12 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
 SUPABASE_SECRET_KEY=your-server-secret-key
 COINGECKO_API_KEY=your-coingecko-key
 COINGECKO_API_BASE_URL=https://pro-api.coingecko.com/api/v3
+SOLANA_RPC_URL=https://api.mainnet-beta.solana.com
 CRON_SECRET=generate-a-long-random-secret
 ```
 
 `SUPABASE_SECRET_KEY` is server-only and must not be exposed as a `NEXT_PUBLIC_*` variable.
+`SOLANA_RPC_URL` is an optional server-only override; the default is the public Solana mainnet endpoint. RPC access is best-effort and rate-limited. The integration only performs read-only account lookups.
 
 ## Local setup
 
@@ -126,9 +150,11 @@ NaijaToken Intelligence is a Solana ecosystem analytics product for discovering 
 5. Risk and survival calculations read the Supabase audit and snapshot data.
 6. Dashboard APIs aggregate or rank observations and return evidence for the UI.
 
+Pool detail also offers a user-triggered, read-only Solana mainnet `getAccountInfo` request. It reports account presence or absence, owner program ID, RPC context slot, and check time. Successful outcomes are cached for 60 seconds; each running application instance allows up to 30 uncached checks per minute. Invalid, missing, timed-out, rate-limited, or unavailable responses are not presented as successful checks. Account existence and an owner ID do not prove liquidity-pool identity or identify a DEX; RPC verification is separate from CoinGecko / GeckoTerminal indexed market data.
+
 ## Data attribution
 
-Market discovery and live provider fields are powered by **CoinGecko / GeckoTerminal**. Historical charts and analytics are powered by stored **Supabase** observations. CoinGecko attribution is displayed on provider-powered views. A live provider response is not presented as a historical Supabase snapshot.
+Market discovery, latest market metrics, and the original observations feeding historical risk and charts are powered by **CoinGecko / GeckoTerminal**. Historical charts and analytics are calculated from stored **Supabase** observations collected from those provider responses. Attribution appears on dashboard market metrics, the discovery feed, pool-risk evidence, and individual pool pages. A live provider response is not presented as a historical Supabase snapshot; the independent RPC account check is labeled separately.
 
 ## CoinGecko endpoints used
 
@@ -139,7 +165,7 @@ The collector validates returned records, stores numeric fields and transaction 
 
 ## Solana integration
 
-Tracked identities are Solana network pool addresses, never token symbols. Pool detail pages expose the full address, link to Solscan, and link to the corresponding GeckoTerminal market page. Pool identity is distinct from off-chain market presentation. There is no wallet connection or transaction/signature decoration.
+Tracked identities are Solana network pool addresses, never token symbols. Addresses are decoded as Base58 and must represent exactly 32 bytes. Pool detail pages expose the full address, link to Solscan, and link to the corresponding GeckoTerminal market page. The opt-in mainnet RPC account check is read-only and reports chain account facts only; it does not certify a pool, safety, or DEX ownership. RPC status is displayed separately from CoinGecko's indexed market data. There is no wallet connection, signing, or transaction/signature decoration.
 
 ## Liquidity coverage and discrepancy handling
 
@@ -164,17 +190,44 @@ A pool becomes a baseline when a successful observed audit record exists. A coho
 - API inputs use address validation and fixed pagination limits
 - Logs avoid credentials and raw secrets
 
-## What Was Built During the Hackathon (December 1–15, 2026)
+## What Was Built During the Hackathon (Starting December 1, 2026)
 
-The existing collection, audit trail, risk engine, and dashboard were audited and preserved. During this implementation sprint, the project added dedicated pool detail routes, chronological pool charts and observation history, paginated tracked-pool search and filtering, dashboard links to pool identities, live-versus-historical provider labeling, individual pool risk evidence, a testable survival cohort utility, and a safe environment template. No mock market data was introduced.
+The existing collection, audit trail, risk engine, and dashboard were audited and preserved. During the implementation sprint beginning December 1, the project added dedicated pool detail routes, chronological pool charts and observation history, paginated tracked-pool search and filtering, dashboard links to pool identities, live-versus-historical provider labeling, individual pool risk evidence, a testable survival cohort utility, and a safe environment template. The final compliance work adds strict Solana public-key decoding, an opt-in read-only mainnet account check with bounded caching, and four production screenshots. No mock market data was introduced.
 
-## Demo script
+## Three-minute demo
 
-1. Open the dashboard and explain the live discovery feed, latest collection audit, and stored snapshots.
-2. Search a tracked pool by address or pool name and open its detail page.
-3. Compare live provider fields against chronological Supabase charts.
-4. Inspect the risk dimensions, actual evidence timestamps, and insufficient-data state.
-5. Explain why survival cohorts remain pending until the exact observation horizon elapses.
+1. **0:00–0:25 — Problem and framing.** Open the production dashboard. Explain that emerging Solana pools often have sparse histories, so a missing refresh must not be mistaken for a dead pool or proof of safety. This is evidence tracking, not a rug-pull predictor or contract audit.
+2. **0:25–0:55 — Discovery.** Show the CoinGecko / GeckoTerminal newly discovered feed and tracked-pool search. Search for a name, symbol, or address, then note that tracked-pool results use stored observations rather than live discovery values.
+3. **0:55–1:25 — Pool identity and data sources.** Open a pool detail page. Compare live provider fields with timestamped Supabase observations and historical charts. Point out provider attribution and distinguish it from the optional, separately labeled Solana RPC account check.
+4. **1:25–2:15 — Explainable risk intelligence.** Expand the pool's evidence dimensions. Explain the liquidity, volume, price-volatility, and transaction heuristics, observation count, freshness, and missing evidence. The score summarizes observed market risk; it neither predicts a rug pull nor evaluates contract code.
+5. **2:15–2:45 — Honest survival tracking.** Return to collection status and survival cohorts. A cohort becomes eligible only after its full horizon, and requires explicit re-observation; omitted or unknown pools stay unresolved instead of being called dead.
+6. **2:45–3:00 — Differentiator and limits.** Close with explainable evidence backed by historical observations and honest survival tracking. Mention limited collection cadence, provider/RPC availability, and that sparse data can leave risk or survival results insufficient.
+
+## Submission description
+
+NaijaToken Intelligence discovers Solana pools and turns CoinGecko / GeckoTerminal market observations into transparent pool histories, evidence-backed market-risk assessments, and carefully defined survival cohorts. It keeps live indexed data separate from stored snapshots and Solana RPC account checks. Missing observations remain unresolved rather than being presented as failure. The product is research intelligence, not a rug-pull prediction, proof of safety, smart-contract audit, or investment advice.
+
+## Feature summary
+
+- Live Solana pool discovery and searchable tracked-pool identities.
+- Individual pool views with provider market fields, chronological observations, and price, liquidity, volume, and transaction charts.
+- Four-dimension, explainable market-risk heuristics with evidence, freshness, and insufficient-data states.
+- Audited collection outcomes and horizon-based survival cohorts that do not infer death from missing provider responses.
+- Optional read-only Solana mainnet account lookup with owner program, slot, timestamp, caching, and explicit limits.
+
+## What makes it different
+
+The core differentiator is explainable risk intelligence backed by historical observations and honest survival tracking. The interface exposes evidence and coverage limits instead of hiding them behind a binary safety label, and it treats unknown outcomes as unknown.
+
+## Limitations
+
+- Risk thresholds are heuristics, not calibrated probabilities; the product does not predict rug pulls, prove safety, or audit smart contracts.
+- Sparse, stale, or missing observations can yield insufficient evidence. A provider omission is unresolved, not proof of pool death.
+- Survival rates require sufficient follow-up time and successful re-observations; recent cohorts can correctly remain pending.
+- Collection cadence and coverage depend on Vercel plan settings, cron execution, database, and provider availability.
+- Public Solana RPC is best-effort and rate-limited. The account check establishes account presence/absence and reports an owner ID only; it does not establish liquidity-pool identity or DEX ownership.
+- Provider metrics are indexed market data, not a chain-level validation of prices or liquidity.
+- Data shown is not investment advice.
 
 ## Production
 

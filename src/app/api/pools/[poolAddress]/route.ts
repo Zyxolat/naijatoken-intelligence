@@ -1,13 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCoinGeckoData } from "@/lib/coingecko/client";
+import { isValidSolanaPoolAddress } from "@/lib/pool-address";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { assessPoolRisk, type PoolObservation } from "@/lib/risk/pool-risk";
-
-const BASE58 = /^[1-9A-HJ-NP-Za-km-z]+$/;
-
-function validSolanaAddress(address: string) {
-  return address.length >= 32 && address.length <= 44 && BASE58.test(address);
-}
 
 function asObject(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -27,7 +22,7 @@ export async function GET(
 ) {
   const { poolAddress } = await context.params;
 
-  if (!validSolanaAddress(poolAddress)) {
+  if (!isValidSolanaPoolAddress(poolAddress)) {
     return NextResponse.json(
       { success: false, error: "Invalid Solana pool address." },
       { status: 400 }

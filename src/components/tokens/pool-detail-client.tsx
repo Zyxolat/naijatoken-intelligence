@@ -41,6 +41,13 @@ type DetailResponse = {
   source: string;
 };
 
+type RpcVerification = {
+  status: "unverified" | "account_present" | "not_found" | "temporarily_unavailable";
+  ownerProgram?: string;
+  slot?: number;
+  checkedAt?: string;
+};
+
 function numberValue(value: number | string | null | undefined) {
   if (value === null || value === undefined || value === "") return null;
   const number = Number(value);
@@ -92,6 +99,8 @@ export default function PoolDetailClient({ params }: { params: Promise<{ poolAdd
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [verification, setVerification] = useState<RpcVerification>({ status: "unverified" });
+  const [verificationLoading, setVerificationLoading] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -132,6 +141,19 @@ export default function PoolDetailClient({ params }: { params: Promise<{ poolAdd
     await navigator.clipboard.writeText(poolAddress);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1800);
+  }
+
+  async function verifyOnChain() {
+    setVerificationLoading(true);
+    try {
+      const response = await fetch(`/api/solana/verify/${encodeURIComponent(poolAddress)}`, { cache: "no-store" });
+      const result = await response.json() as { verification?: RpcVerification };
+      setVerification(result.verification ?? { status: "temporarily_unavailable" });
+    } catch {
+      setVerification({ status: "temporarily_unavailable" });
+    } finally {
+      setVerificationLoading(false);
+    }
   }
 
   if (loading) return <main className="min-h-screen bg-[#090c12] p-6 text-slate-400"><div className="mx-auto max-w-6xl">Loading pool intelligence…</div></main>;
@@ -228,6 +250,35 @@ export default function PoolDetailClient({ params }: { params: Promise<{ poolAdd
           {[["Latest price", usd(marketPrice)], ["24h change", providerChange === null ? "—" : `${providerChange > 0 ? "+" : ""}${providerChange.toFixed(2)}%`], ["24h volume", usd(marketVolume, true)], ["Liquidity", usd(marketLiquidity, true)], ["Latest observation", latest ? formatDate(latest.observed_at) : "No snapshot"]].map(([label, value]) => (
             <div key={label} className="rounded-xl border border-white/[0.07] bg-[#11151d] p-4"><p className="text-[10px] text-slate-500">{label}</p><p className="mt-2 text-sm font-semibold text-white">{value}</p></div>
           ))}
+        </section>
+
+        <section className="rounded-xl border border-emerald-400/15 bg-emerald-400/[0.04] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold text-white">Solana mainnet account check</p>
+              <p className="mt-1 text-[11px] text-slate-400" aria-live="polite">
+                {verification.status === "unverified" && "Unverified · no RPC request has been made."}
+                {verification.status === "account_present" && "Account found on mainnet · pool and DEX remain unverified."}
+                {verification.status === "not_found" && "Account not found on Solana mainnet."}
+                {verification.status === "temporarily_unavailable" && "Temporarily unavailable · account status could not be checked."}
+              </p>
+            </div>
+            <button type="button" onClick={verifyOnChain} disabled={verificationLoading} className="rounded-lg border border-emerald-300/20 px-3 py-2 text-xs font-medium text-emerald-200 hover:bg-emerald-300/10 disabled:opacity-50">
+              {verificationLoading ? "Checking…" : "Check account"}
+            </button>
+          </div>
+          {verification.status === "account_present" && (
+            <div className="mt-3 space-y-1 text-[10px] text-slate-300">
+              <p className="break-all font-mono">Owner program ID: {verification.ownerProgram}</p>
+              <p>RPC context slot: {verification.slot} · Checked: {formatDate(verification.checkedAt)}</p>
+            </div>
+          )}
+          {verification.status === "not_found" && verification.slot !== undefined && (
+            <p className="mt-2 text-[10px] text-slate-400">RPC context slot: {verification.slot} · Checked: {formatDate(verification.checkedAt)}</p>
+          )}
+          <p className="mt-3 text-[10px] leading-5 text-slate-500">
+            Read-only Solana RPC lookup, separate from CoinGecko / GeckoTerminal indexed market data. Account existence and owner do not establish that this is a liquidity pool or identify a DEX.
+          </p>
         </section>
 
         <div className="rounded-xl border border-violet-400/15 bg-violet-400/5 px-4 py-3 text-[10px] leading-5 text-slate-400">

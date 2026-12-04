@@ -394,6 +394,9 @@ export default function Home() {
                 icon={ShieldAlert}
               />
             </div>
+            <p className="-mt-3 text-[10px] text-slate-500">
+              Market data: CoinGecko / GeckoTerminal, stored as Supabase observations.
+            </p>
 
             <div className="grid gap-5 xl:grid-cols-[1.65fr_1fr]">
               <div className="rounded-2xl border border-white/[0.07] bg-[#11151d] p-5 md:p-6">
@@ -402,6 +405,9 @@ export default function Home() {
                     <p className="text-sm font-semibold text-white">Tracked Pool Liquidity</p>
                     <p className="mt-1 text-xs text-slate-500">
                       Aggregate liquidity recorded at each collection run
+                    </p>
+                    <p className="mt-1 text-[10px] text-slate-500">
+                      CoinGecko / GeckoTerminal observations stored in Supabase
                     </p>
                   </div>
                   <span className="rounded-lg border border-emerald-400/15 bg-emerald-400/5 px-3 py-2 text-[10px] text-emerald-300">
