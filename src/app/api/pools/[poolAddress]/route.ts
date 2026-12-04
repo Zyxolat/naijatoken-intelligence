@@ -72,6 +72,7 @@ export async function GET(
     }));
 
     const risk = assessPoolRisk(
+      pool.id as string,
       pool.pool_address as string,
       pool.pool_name as string | null,
       observations

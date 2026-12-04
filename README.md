@@ -114,7 +114,9 @@ The collector stores GeckoTerminal's `attributes.transactions` object unchanged 
 
 ### Weights and evidence
 
-Dimension scores range from 0 (no triggered heuristic) to 100 (strongest configured signal), with higher meaning more market/liquidity risk. The weighted mean uses liquidity 35%, 24-hour volume 30%, price volatility 25%, and transaction activity 10%. Weights are renormalized over dimensions with valid evidence; a missing dimension is excluded, never scored as zero. A pool score requires at least two distinct successful observations, two valid positive prices, at least two valid liquidity or volume values, and a latest observation no older than seven days. Otherwise the overall result is `insufficient`, not high risk. The observation count and per-pool latest timestamp refer to stored snapshots, not the live discovery feed.
+Dimension scores range from 0 (no triggered heuristic) to 100 (strongest configured signal), with higher meaning more market/liquidity risk. The weighted mean uses liquidity 30%, 24-hour volume 25%, price volatility 25%, transaction activity 10%, and observation confidence 10%. Weights are renormalized over available dimensions with valid evidence; a missing market dimension is excluded, never scored as zero. Observation confidence is insufficient for an overall assessment until the pool meets the minimum evidence requirements.
+
+A pool assessment requires at least two successful observations at distinct valid timestamps, at least two valid core values across liquidity, 24-hour volume, or positive price observations, and a latest observation no older than seven days. Thus two liquidity values, two volume values, or two positive prices can satisfy the core-evidence rule, while missing evidence does not produce a high-risk result. The observation count and per-pool latest timestamp refer to stored snapshots, not the live discovery feed.
 
 Configured heuristics: current liquidity below $10,000 scores 30, or below $2,500 scores 55 instead; liquidity declines of at least 35% add 25 and at least 60% add 45. Volume declines of at least 40% add 35 and at least 65% add 55; volume/liquidity below 5% adds 25. The largest observed absolute price change scores 60 at 15% and 100 at 35%. A decline of at least 40% in h24 buys+sells scores transaction activity 75. Dimension scores are capped at 100. Overall scores 0–34 are low, 35–64 moderate, and 65–100 high. These thresholds are heuristics, not calibrated probabilities or predicted outcomes.
 
@@ -169,12 +171,13 @@ Tracked identities are Solana network pool addresses, never token symbols. Addre
 
 ## Liquidity coverage and discrepancy handling
 
-The dashboard intentionally distinguishes two liquidity views:
+The dashboard intentionally distinguishes three separate views:
 
-- **Tracked Pool Liquidity** is latest-per-pool across successful snapshots, and reports the sum of each pool's latest valid liquidity observation.
-- **Tracked Pool Liquidity chart** is collection-run aggregated liquidity: at every recorded observation timestamp it sums snapshots observed at that exact run timestamp. Coverage can differ as pools arrive, return, or are omitted.
+- **Overview liquidity** is the latest valid liquidity snapshot for each pool, summed across pools that have a positive finite value. The overview does not use the discovery endpoint or the live provider feed.
+- **Tracked Pool Liquidity chart** is collection-run liquidity: for each snapshot timestamp it sums positive finite liquidity rows observed at that exact timestamp. Coverage can differ as pools arrive, return, or are omitted.
+- **Live discovery** is a CoinGecko / GeckoTerminal provider refresh shown with its own fetch timestamp. It is never substituted for Supabase observation counts or historical liquidity.
 
-A chart point therefore does not mean the entire 113-pool population unless that run observed that population. Missing, zero, invalid, and stale rows are not silently relabeled as confirmed market values.
+A chart point does not imply that all tracked pools were observed in that run. Missing, zero, invalid, and negative values are excluded from totals and are not silently relabeled as confirmed market values. Pool discovery identities come from `solana_pools(pool_address)` and snapshots join to those identities through `pool_snapshots.pool_id`; pool names remain display labels, not identities.
 
 ## Survival methodology
 

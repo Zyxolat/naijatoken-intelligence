@@ -2,12 +2,11 @@
 
 import LivePools from "@/components/tokens/live-pools";
 import PoolRiskIntelligence from "@/components/tokens/pool-risk-intelligence";
-import TrackedPoolDiscovery from "@/components/tokens/tracked-pool-discovery";
 
 import {
   Activity,
-  Bell,
   BarChart3,
+  Bell,
   Compass,
   Cpu,
   Sparkles,
@@ -16,6 +15,7 @@ import {
   Menu,
   Search,
   ShieldAlert,
+  Wallet,
   X,
   Zap,
 } from "lucide-react";
@@ -246,10 +246,10 @@ export default function Home() {
   const thirtyDayCohort = survivalCohorts.find((cohort) => cohort.days === 30);
 
   const metricStatus = analytics
-    ? "Live data · Supabase observations"
+    ? `Stored observations · latest snapshot ${metrics?.latestObservationAt ? new Date(metrics.latestObservationAt).toLocaleString() : "unavailable"}`
     : analyticsError
       ? "Analytics temporarily unavailable"
-      : "Loading live analytics...";
+      : "Loading historical analytics...";
 
   return (
     <main className="min-h-screen bg-[#090c12] text-slate-100">
@@ -345,9 +345,9 @@ export default function Home() {
               <button aria-label="Notifications" className="rounded-xl border border-white/10 p-2 text-slate-400 hover:text-white">
                 <Bell size={17} />
               </button>
-              <button onClick={() => document.getElementById("tracked-pools")?.scrollIntoView({ behavior: "smooth" })} className="flex items-center gap-2 rounded-xl bg-violet-500 px-3 py-2 text-xs font-semibold text-white transition hover:bg-violet-400">
-                <Search size={15} />
-                <span className="hidden sm:inline">Explore Pools</span>
+              <button className="flex items-center gap-2 rounded-xl bg-violet-500 px-3 py-2 text-xs font-semibold text-white transition hover:bg-violet-400">
+                <Wallet size={15} />
+                <span className="hidden sm:inline">Connect Wallet</span>
               </button>
             </div>
           </header>
@@ -378,7 +378,7 @@ export default function Home() {
               <MetricCard
                 label="Tracked Pool 24h Volume"
                 value={metrics ? formatUsd(metrics.totalVolume24hUsd) : analyticsError ? "Unavailable" : "Loading..."}
-                change="Latest observation per pool"
+                change="Latest valid 24h volume per pool"
                 icon={BarChart3}
               />
               <MetricCard
@@ -394,9 +394,6 @@ export default function Home() {
                 icon={ShieldAlert}
               />
             </div>
-            <p className="-mt-3 text-[10px] text-slate-500">
-              Market data: CoinGecko / GeckoTerminal, stored as Supabase observations.
-            </p>
 
             <div className="grid gap-5 xl:grid-cols-[1.65fr_1fr]">
               <div className="rounded-2xl border border-white/[0.07] bg-[#11151d] p-5 md:p-6">
@@ -405,9 +402,6 @@ export default function Home() {
                     <p className="text-sm font-semibold text-white">Tracked Pool Liquidity</p>
                     <p className="mt-1 text-xs text-slate-500">
                       Aggregate liquidity recorded at each collection run
-                    </p>
-                    <p className="mt-1 text-[10px] text-slate-500">
-                      CoinGecko / GeckoTerminal observations stored in Supabase
                     </p>
                   </div>
                   <span className="rounded-lg border border-emerald-400/15 bg-emerald-400/5 px-3 py-2 text-[10px] text-emerald-300">
@@ -545,8 +539,6 @@ export default function Home() {
                 </p>
               </div>
             </div>
-
-            <div id="tracked-pools"><TrackedPoolDiscovery /></div>
 
             <LivePools />
             <PoolRiskIntelligence />

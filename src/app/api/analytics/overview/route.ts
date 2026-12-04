@@ -8,11 +8,11 @@ type Snapshot = {
   volume_24h_usd: number | string | null;
 };
 
-function toNumber(value: number | string | null): number {
-  if (value === null) return 0;
+function toNumber(value: number | string | null): number | null {
+  if (value === null) return null;
 
   const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : 0;
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
 export async function GET() {
@@ -38,8 +38,9 @@ export async function GET() {
       throw new Error(`Snapshot count failed: ${snapshotsError.message}`);
     }
 
-    // Fetch observations newest first, in pages.
     const latestByPool = new Map<string, Snapshot>();
+    const latestValidLiquidityByPool = new Map<string, Snapshot>();
+    const latestValidVolumeByPool = new Map<string, Snapshot>();
     const pageSize = 1000;
 
     for (let offset = 0; ; offset += pageSize) {
@@ -59,6 +60,20 @@ export async function GET() {
         if (!latestByPool.has(snapshot.pool_id)) {
           latestByPool.set(snapshot.pool_id, snapshot);
         }
+
+        if (
+          !latestValidLiquidityByPool.has(snapshot.pool_id) &&
+          toNumber(snapshot.liquidity_usd) !== null
+        ) {
+          latestValidLiquidityByPool.set(snapshot.pool_id, snapshot);
+        }
+
+        if (
+          !latestValidVolumeByPool.has(snapshot.pool_id) &&
+          toNumber(snapshot.volume_24h_usd) !== null
+        ) {
+          latestValidVolumeByPool.set(snapshot.pool_id, snapshot);
+        }
       }
 
       if (page.length < pageSize) break;
@@ -68,10 +83,15 @@ export async function GET() {
     let totalVolume24hUsd = 0;
     let latestObservationAt: string | null = null;
 
-    for (const snapshot of latestByPool.values()) {
-      totalLiquidityUsd += toNumber(snapshot.liquidity_usd);
-      totalVolume24hUsd += toNumber(snapshot.volume_24h_usd);
+    for (const snapshot of latestValidLiquidityByPool.values()) {
+      totalLiquidityUsd += toNumber(snapshot.liquidity_usd) ?? 0;
+    }
 
+    for (const snapshot of latestValidVolumeByPool.values()) {
+      totalVolume24hUsd += toNumber(snapshot.volume_24h_usd) ?? 0;
+    }
+
+    for (const snapshot of latestByPool.values()) {
       if (
         !latestObservationAt ||
         snapshot.observed_at > latestObservationAt
@@ -89,9 +109,13 @@ export async function GET() {
         totalTrackedPools: totalPools ?? 0,
         totalSnapshots: totalSnapshots ?? 0,
         poolsWithObservations: latestByPool.size,
+        poolsWithValidLiquidity: latestValidLiquidityByPool.size,
+        poolsWithValidVolume: latestValidVolumeByPool.size,
         totalLiquidityUsd,
         totalVolume24hUsd,
         latestObservationAt,
+        liquidityPopulation: "latest valid liquidity snapshot per pool",
+        volumePopulation: "latest valid 24-hour volume snapshot per pool",
       },
     });
   } catch (error) {

@@ -300,7 +300,7 @@ export default function PoolDetailClient({ params }: { params: Promise<{ poolAdd
             <p className="mt-3 text-[11px] leading-5 text-slate-400">{data.risk.summary}</p>
             <div className="mt-5 space-y-3">
               {data.risk.dimensions.map((dimension) => (
-                <details key={dimension.key} className="rounded-xl border border-white/[0.06] p-3"><summary className="cursor-pointer text-xs font-semibold text-slate-200">{dimension.label} · {dimension.status === "insufficient" ? "Insufficient" : `${dimension.score}/100`}</summary><p className="mt-3 text-[10px] leading-5 text-slate-400">Weight: {dimension.weight}%</p>{dimension.evidence.map((item) => <p key={item} className="mt-1 text-[10px] leading-5 text-slate-300">Evidence: {item}</p>)}<p className="mt-2 text-[10px] leading-5 text-slate-500">{dimension.reasons.join(" ")}</p></details>
+                <details key={dimension.key} className="rounded-xl border border-white/[0.06] p-3"><summary className="cursor-pointer text-xs font-semibold text-slate-200">{dimension.label} · {dimension.status === "insufficient" ? "Insufficient" : `${dimension.score}/100`}</summary><p className="mt-3 text-[10px] leading-5 text-slate-400">Weight: {dimension.weight}%</p><p className="mt-2 text-[10px] leading-5 text-slate-500">{dimension.reasons.join(" ")}</p></details>
               ))}
             </div>
             <p className="mt-4 text-[10px] leading-5 text-amber-300">This is market and liquidity risk intelligence, not a smart-contract security audit, scam determination, or investment recommendation.</p>

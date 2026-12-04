@@ -16,6 +16,7 @@ type HistoryPoint = {
 export async function GET() {
   try {
     const grouped = new Map<string, HistoryPoint>();
+    const poolIdsByTimestamp = new Map<string, Set<string>>();
     const pageSize = 1000;
 
     for (let offset = 0; ; offset += pageSize) {
@@ -33,10 +34,23 @@ export async function GET() {
 
       for (const snapshot of snapshots) {
         const key = snapshot.observed_at;
-        const existing = grouped.get(key);
+        const parsed =
+          snapshot.liquidity_usd === null
+            ? null
+            : Number(snapshot.liquidity_usd);
+        const safeLiquidity =
+          Number.isFinite(parsed) && parsed !== null && parsed > 0
+            ? parsed
+            : null;
 
-        const liquidity = Number(snapshot.liquidity_usd ?? 0);
-        const safeLiquidity = Number.isFinite(liquidity) ? liquidity : 0;
+        if (safeLiquidity === null) continue;
+
+        const poolIds = poolIdsByTimestamp.get(key) ?? new Set<string>();
+        if (poolIds.has(snapshot.pool_id)) continue;
+        poolIds.add(snapshot.pool_id);
+        poolIdsByTimestamp.set(key, poolIds);
+
+        const existing = grouped.get(key);
 
         if (existing) {
           existing.totalLiquidityUsd += safeLiquidity;

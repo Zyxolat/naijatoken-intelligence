@@ -51,7 +51,12 @@ export async function GET(request: Request) {
 
     const rows = pools.map((pool) => {
       const history = observations.get(pool.id) ?? [];
-      const assessment = assessPoolRisk(pool.pool_address, pool.pool_name, history);
+      const assessment = assessPoolRisk(
+        pool.id,
+        pool.pool_address,
+        pool.pool_name,
+        history
+      );
       const latest = history.at(-1);
       return {
         id: pool.id,

@@ -8,33 +8,24 @@ export type PoolObservation = {
   transactions24h: unknown;
 };
 
-export type TransactionActivity = {
-  buys: number;
-  sells: number;
-  total: number;
-};
-
 export type RiskDimension = {
-  key: "liquidity" | "volume" | "volatility" | "transactions";
+  key: "liquidity" | "volume" | "volatility" | "transactions" | "confidence";
   label: string;
   weight: number;
   status: "available" | "insufficient";
   score: number | null;
-  evidence: string[];
   reasons: string[];
 };
 
 export type PoolRiskAssessment = {
+  poolId: string;
   poolAddress: string;
   poolName: string | null;
   category: RiskCategory;
   score: number | null;
   observationCount: number;
   latestObservationAt: string | null;
-  observationAgeHours: number | null;
-  freshness: "fresh" | "stale" | "never_observed";
   dimensions: RiskDimension[];
-  missingEvidence: string[];
   summary: string;
 };
 
@@ -57,10 +48,11 @@ export const POOL_RISK_THRESHOLDS = {
 } as const;
 
 export const POOL_RISK_WEIGHTS = {
-  liquidity: 35,
-  volume: 30,
+  liquidity: 30,
+  volume: 25,
   volatility: 25,
   transactions: 10,
+  confidence: 10,
 } as const;
 
 export const POOL_RISK_METHODOLOGY = {
@@ -68,46 +60,44 @@ export const POOL_RISK_METHODOLOGY = {
   weights: POOL_RISK_WEIGHTS,
   thresholds: POOL_RISK_THRESHOLDS,
   minimumEvidence:
-    "At least 2 successful observations at distinct timestamps, at least 2 valid positive prices, at least 2 valid liquidity or volume values, and a latest observation no older than 7 days.",
-  transactionInterpretation:
-    "Transaction activity uses only h24.buys and h24.sells from the GeckoTerminal transactions object. Counts are summed as observed trades; trends compare the latest two valid h24 samples using each snapshot's observed_at timestamp. Buyer, seller, and unique-trader counts are not used in scoring.",
-  aggregation:
-    "Each available dimension is scored from 0 to 100. The overall score is the weighted mean of available dimensions, renormalized by their documented weights. Missing dimensions are excluded, never assigned a low-risk or high-risk score.",
+    "At least 2 successful observations at distinct timestamps, at least 1 valid core value pair, and a latest observation no older than 7 days.",
   excludedFromScore:
     "Missing, invalid, zero, negative, and stale observations are excluded rather than treated as low or high risk.",
   limitations:
-    "Thresholds are heuristic market-risk signals, not calibrated probabilities. This is not a smart-contract audit, scam determination, rug-pull prediction, or investment recommendation.",
+    "This is market and liquidity risk intelligence, not a smart-contract audit, scam determination, rug-pull prediction, or investment recommendation.",
 } as const;
 
-function normalizeNumber(value: number | string | null): number | null {
+function normalizeNumber(value: unknown): number | null {
   if (value === null || value === undefined) return null;
   const parsed = typeof value === "number" ? value : Number(value);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
-function validPositiveNumber(value: number | string | null): number | null {
+function normalizeTransactions(value: unknown): number | null {
+  if (typeof value === "number" || typeof value === "string") {
+    const normalized = normalizeNumber(value);
+    return normalized !== null && Number.isSafeInteger(normalized) ? normalized : null;
+  }
+  if (!value || typeof value !== "object") return null;
+  const root = value as Record<string, unknown>;
+  const h24 = root.h24;
+  if (!h24 || typeof h24 !== "object") return null;
+  const window = h24 as Record<string, unknown>;
+  const buys = normalizeNumber(window.buys);
+  const sells = normalizeNumber(window.sells);
+  if (
+    buys === null ||
+    sells === null ||
+    !Number.isSafeInteger(buys) ||
+    !Number.isSafeInteger(sells)
+  ) return null;
+  const total = buys + sells;
+  return Number.isSafeInteger(total) ? total : null;
+}
+
+function validPositiveNumber(value: unknown): number | null {
   const normalized = normalizeNumber(value);
   return normalized !== null && normalized > 0 ? normalized : null;
-}
-
-function transactionCount(value: unknown): number | null {
-  if (typeof value !== "number" && typeof value !== "string") return null;
-  if (typeof value === "string" && value.trim() === "") return null;
-  const parsed = Number(value);
-  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
-}
-
-export function normalizeTransactionActivity(value: unknown): TransactionActivity | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const h24 = (value as Record<string, unknown>).h24;
-  if (!h24 || typeof h24 !== "object" || Array.isArray(h24)) return null;
-
-  const counts = h24 as Record<string, unknown>;
-  const buys = transactionCount(counts.buys);
-  const sells = transactionCount(counts.sells);
-  if (buys === null || sells === null || !Number.isSafeInteger(buys + sells)) return null;
-
-  return { buys, sells, total: buys + sells };
 }
 
 function sortedObservations(observations: PoolObservation[]): PoolObservation[] {
@@ -132,67 +122,55 @@ function dimension(
   weight: number,
   status: "available" | "insufficient",
   score: number | null,
-  reasons: string[],
-  evidence: string[] = []
+  reasons: string[]
 ): RiskDimension {
-  return { key, label, weight, status, score, evidence, reasons };
-}
-
-export function riskCategoryForScore(score: number): Exclude<RiskCategory, "insufficient"> {
-  return score <= POOL_RISK_THRESHOLDS.lowCategoryMax
-    ? "low"
-    : score <= POOL_RISK_THRESHOLDS.moderateCategoryMax
-      ? "moderate"
-      : "high";
+  return { key, label, weight, status, score, reasons };
 }
 
 export function assessPoolRisk(
+  poolId: string,
   poolAddress: string,
   poolName: string | null,
   observations: PoolObservation[],
   now = new Date()
 ): PoolRiskAssessment {
   const sorted = sortedObservations(observations);
-  const validTimestamps = sorted.map((item) => new Date(item.observedAt).getTime());
-  const latestTimestamp = validTimestamps.length ? validTimestamps[validTimestamps.length - 1] : null;
+  const validTimestamps = sorted
+    .map((item) => new Date(item.observedAt).getTime())
+    .filter((timestamp) => Number.isFinite(timestamp));
+  const distinctTimestamps = new Set(validTimestamps);
+  const latestTimestamp = validTimestamps.length
+    ? Math.max(...validTimestamps)
+    : null;
   const observationCount = validTimestamps.length;
   const latestObservationAt = latestTimestamp
     ? new Date(latestTimestamp).toISOString()
     : null;
 
-  const observationAgeHours = latestTimestamp !== null
-    ? Math.max(0, (now.getTime() - latestTimestamp) / 3_600_000)
+  const ageDays = latestTimestamp
+    ? Math.max(0, (now.getTime() - latestTimestamp) / 86_400_000)
     : null;
-  const ageDays = observationAgeHours === null ? null : observationAgeHours / 24;
   const stale = ageDays !== null && ageDays > POOL_RISK_THRESHOLDS.staleObservationDays;
 
-  const liquidityObservations = sorted.flatMap((item) => {
-    const value = validPositiveNumber(item.liquidityUsd);
-    return value === null ? [] : [{ value, observedAt: item.observedAt }];
-  });
-  const volumeObservations = sorted.flatMap((item) => {
-    const value = normalizeNumber(item.volume24hUsd);
-    return value === null ? [] : [{ value, observedAt: item.observedAt }];
-  });
-  const priceObservations = sorted.flatMap((item) => {
-    const value = validPositiveNumber(item.priceUsd);
-    return value === null ? [] : [{ value, observedAt: item.observedAt }];
-  });
-  const liqValues = liquidityObservations.map((item) => item.value);
-  const volumeValues = volumeObservations.map((item) => item.value);
-  const priceValues = priceObservations.map((item) => item.value);
-  const transactionObservations = sorted.flatMap((item) => {
-    const activity = normalizeTransactionActivity(item.transactions24h);
-    return activity ? [{ activity, observedAt: item.observedAt }] : [];
-  });
+  const liqValues = sorted
+    .map((item) => validPositiveNumber(item.liquidityUsd))
+    .filter((value): value is number => value !== null);
+  const volumeValues = sorted
+    .map((item) => normalizeNumber(item.volume24hUsd))
+    .filter((value): value is number => value !== null && value >= 0);
+  const priceValues = sorted
+    .map((item) => validPositiveNumber(item.priceUsd))
+    .filter((value): value is number => value !== null);
+  const transactionValues = sorted
+    .map((item) => normalizeTransactions(item.transactions24h))
+    .filter((value): value is number => value !== null && value >= 0);
 
-  const hasTwoCoreObservations = observationCount >= POOL_RISK_THRESHOLDS.minimumDistinctObservationTimestamps;
+  const hasTwoCoreObservations = distinctTimestamps.size >= POOL_RISK_THRESHOLDS.minimumDistinctObservationTimestamps;
   const sufficientBase =
     observationCount >= POOL_RISK_THRESHOLDS.minimumObservations &&
     hasTwoCoreObservations &&
     !stale &&
-    priceValues.length >= 2 &&
-    (liqValues.length >= 2 || volumeValues.length >= 2);
+    (liqValues.length >= 2 || volumeValues.length >= 2 || priceValues.length >= 2);
 
   let liquidityDim: RiskDimension;
   if (liqValues.length < 2) {
@@ -201,8 +179,6 @@ export function assessPoolRisk(
   } else {
     const current = liqValues[liqValues.length - 1];
     const previous = liqValues[liqValues.length - 2];
-    const previousObservation = liquidityObservations[liquidityObservations.length - 2];
-    const currentObservation = liquidityObservations[liquidityObservations.length - 1];
     const decline = percentChange(previous, current);
     let score = 0;
     const reasons: string[] = [];
@@ -227,10 +203,7 @@ export function assessPoolRisk(
       reasons.push(`Liquidity changed ${decline >= 0 ? "+" : ""}${decline.toFixed(1)}% between recent observations.`);
     }
 
-    liquidityDim = dimension("liquidity", "Liquidity", POOL_RISK_WEIGHTS.liquidity, "available", Math.min(100, score), reasons, [
-      `${previousObservation.observedAt}: liquidity $${previous.toLocaleString()}.`,
-      `${currentObservation.observedAt}: liquidity $${current.toLocaleString()}.`,
-    ]);
+    liquidityDim = dimension("liquidity", "Liquidity", POOL_RISK_WEIGHTS.liquidity, "available", Math.min(100, score), reasons);
   }
 
   let volumeDim: RiskDimension;
@@ -240,15 +213,9 @@ export function assessPoolRisk(
   } else {
     const current = volumeValues[volumeValues.length - 1];
     const previous = volumeValues[volumeValues.length - 2];
-    const previousObservation = volumeObservations[volumeObservations.length - 2];
-    const currentObservation = volumeObservations[volumeObservations.length - 1];
     const decline = percentChange(previous, current);
     let score = 0;
     const reasons: string[] = [`Current 24-hour volume is $${current.toLocaleString()}.`];
-    const evidence = [
-      `${previousObservation.observedAt}: 24-hour volume $${previous.toLocaleString()}.`,
-      `${currentObservation.observedAt}: 24-hour volume $${current.toLocaleString()}.`,
-    ];
 
     if (decline !== null && decline <= -POOL_RISK_THRESHOLDS.severeVolumeDeclinePercent) {
       score += 55;
@@ -260,17 +227,15 @@ export function assessPoolRisk(
       reasons.push(`Volume changed ${decline >= 0 ? "+" : ""}${decline.toFixed(1)}% between recent observations.`);
     }
 
-    if (liquidityObservations.length >= 1) {
-      const latestLiquidity = liquidityObservations[liquidityObservations.length - 1];
-      const liquidity = latestLiquidity.value;
+    if (liqValues.length >= 1) {
+      const liquidity = liqValues[liqValues.length - 1];
       if (liquidity > 0 && current / liquidity < POOL_RISK_THRESHOLDS.volumeToLiquidityLowRatio) {
         score += 25;
         reasons.push(`Volume/liquidity is below ${(POOL_RISK_THRESHOLDS.volumeToLiquidityLowRatio * 100).toFixed(1)}%, indicating limited trading relative to liquidity.`);
-        evidence.push(`${latestLiquidity.observedAt}: liquidity $${liquidity.toLocaleString()} used for the volume/liquidity ratio.`);
       }
     }
 
-    volumeDim = dimension("volume", "24h Volume", POOL_RISK_WEIGHTS.volume, "available", Math.min(100, score), reasons, evidence);
+    volumeDim = dimension("volume", "24h Volume", POOL_RISK_WEIGHTS.volume, "available", Math.min(100, score), reasons);
   }
 
   let volatilityDim: RiskDimension;
@@ -278,22 +243,11 @@ export function assessPoolRisk(
     volatilityDim = dimension("volatility", "Price Volatility", POOL_RISK_WEIGHTS.volatility, "insufficient", null,
       priceValues.length === 0 ? ["No valid positive prices were found."] : ["Only one valid positive price was found; movement cannot be established."]);
   } else {
-    const changes = priceObservations.slice(1).map((current, index) => {
-      const previous = priceObservations[index];
-      return {
-        previous,
-        current,
-        percent: previous.value > 0
-          ? Math.abs((current.value - previous.value) / previous.value * 100)
-          : 0,
-      };
-    }).filter((change) => Number.isFinite(change.percent));
-    const largestChange = changes.reduce((largest, change) => change.percent > largest.percent ? change : largest, {
-      previous: priceObservations[0],
-      current: priceObservations[1],
-      percent: 0,
-    });
-    const largest = largestChange.percent;
+    const changes = priceValues.slice(1).map((current, index) => {
+      const previous = priceValues[index];
+      return previous > 0 ? Math.abs((current - previous) / previous * 100) : 0;
+    }).filter(Number.isFinite);
+    const largest = changes.length ? Math.max(...changes) : 0;
     let score = 0;
     const reasons: string[] = [];
 
@@ -307,47 +261,41 @@ export function assessPoolRisk(
       reasons.push(`Largest observed price movement was ${largest.toFixed(1)}%, within documented thresholds.`);
     }
 
-    volatilityDim = dimension("volatility", "Price Volatility", POOL_RISK_WEIGHTS.volatility, "available", score, reasons, [
-      `${largestChange.previous.observedAt}: price $${largestChange.previous.value.toLocaleString()}.`,
-      `${largestChange.current.observedAt}: price $${largestChange.current.value.toLocaleString()} (${largest.toFixed(1)}% absolute change).`,
-    ]);
+    volatilityDim = dimension("volatility", "Price Volatility", POOL_RISK_WEIGHTS.volatility, "available", score, reasons);
   }
 
   let transactionDim: RiskDimension;
-  if (transactionObservations.length < 2) {
+  if (transactionValues.length < 2) {
     transactionDim = dimension("transactions", "Transaction Activity", POOL_RISK_WEIGHTS.transactions, "insufficient", null,
-      transactionObservations.length === 0
-        ? ["Valid h24.buys and h24.sells counts were not available; transaction activity cannot be assessed."]
-        : ["Only one valid h24 transaction observation was found; activity trend cannot be established."],
-      transactionObservations.map(({ activity, observedAt }) => `${observedAt}: ${activity.buys} buys + ${activity.sells} sells = ${activity.total} trades.`));
+      transactionValues.length === 0 ? ["Transaction counts were not available in the snapshots."] : ["Only one transaction count was available; declining activity cannot be established."]);
   } else {
-    const currentObservation = transactionObservations[transactionObservations.length - 1];
-    const previousObservation = transactionObservations[transactionObservations.length - 2];
-    const current = currentObservation.activity.total;
-    const previous = previousObservation.activity.total;
+    const current = transactionValues[transactionValues.length - 1];
+    const previous = transactionValues[transactionValues.length - 2];
     const decline = percentChange(previous, current);
     let score = 0;
-    const reasons: string[] = [];
+    const reasons: string[] = [`Latest transaction activity is ${current.toLocaleString()}.`];
 
     if (decline !== null && decline <= -POOL_RISK_THRESHOLDS.transactionDeclinePercent) {
       score = 75;
-      reasons.push(`h24 trade count declined ${Math.abs(decline).toFixed(1)}% between the latest two observations.`);
+      reasons.push(`Transaction activity declined ${Math.abs(decline).toFixed(1)}% between recent observations.`);
     } else if (decline !== null) {
-      reasons.push(`h24 trade count changed ${decline >= 0 ? "+" : ""}${decline.toFixed(1)}% between the latest two observations.`);
-    } else {
-      reasons.push("The preceding h24 trade count was zero, so a percentage decline cannot be calculated.");
+      reasons.push(`Transaction activity changed ${decline >= 0 ? "+" : ""}${decline.toFixed(1)}% between recent observations.`);
     }
 
-    transactionDim = dimension("transactions", "Transaction Activity", POOL_RISK_WEIGHTS.transactions, "available", score, reasons, [
-      `${previousObservation.observedAt}: ${previousObservation.activity.buys} buys + ${previousObservation.activity.sells} sells = ${previous} trades.`,
-      `${currentObservation.observedAt}: ${currentObservation.activity.buys} buys + ${currentObservation.activity.sells} sells = ${current} trades.`,
-    ]);
+    transactionDim = dimension("transactions", "Transaction Activity", POOL_RISK_WEIGHTS.transactions, "available", score, reasons);
   }
 
-  const dimensions = [liquidityDim, volumeDim, volatilityDim, transactionDim];
-  const missingEvidence = dimensions
-    .filter((item) => item.status === "insufficient")
-    .flatMap((item) => item.reasons.map((reason) => `${item.label}: ${reason}`));
+  const confidenceScore = !sufficientBase
+    ? 0
+    : observationCount >= 5
+      ? 100
+      : observationCount >= 3
+        ? 75
+        : 45;
+  const confidenceReasons: string[] = [`${observationCount} successful observation${observationCount === 1 ? "" : "s"} with valid timestamps.`];
+  if (latestObservationAt) confidenceReasons.push(`Latest successful observation is ${ageDays?.toFixed(1) ?? "unknown"} days old.`);
+  if (!sufficientBase) confidenceReasons.push("Evidence is insufficient for an overall market-risk score.");
+  const confidenceDim = dimension("confidence", "Observation Confidence", POOL_RISK_WEIGHTS.confidence, sufficientBase ? "available" : "insufficient", confidenceScore, confidenceReasons);
 
   if (!sufficientBase) {
     const reason = observationCount === 0
@@ -356,26 +304,22 @@ export function assessPoolRisk(
         ? `The latest observation is older than ${POOL_RISK_THRESHOLDS.staleObservationDays} days.`
         : !hasTwoCoreObservations
           ? "At least two distinct successful observation timestamps are required."
-        : priceValues.length < 2
-          ? "At least two valid positive price observations are required for an assessment."
-          : "At least two valid liquidity or 24-hour volume observations are required for an assessment.";
+          : "At least two valid recent core observations are required for an assessment.";
 
     return {
+      poolId,
       poolAddress,
       poolName,
       category: "insufficient",
       score: null,
       observationCount,
       latestObservationAt,
-      observationAgeHours,
-      freshness: latestTimestamp === null ? "never_observed" : stale ? "stale" : "fresh",
-      dimensions,
-      missingEvidence: [...new Set([reason, ...missingEvidence])],
+      dimensions: [liquidityDim, volumeDim, volatilityDim, transactionDim, confidenceDim],
       summary: `${reason} Missing or incomplete evidence is not interpreted as high risk.`,
     };
   }
 
-  const availableDimensions = dimensions
+  const availableDimensions = [liquidityDim, volumeDim, volatilityDim, transactionDim, confidenceDim]
     .filter((item) => item.status === "available" && item.score !== null);
   const totalWeight = availableDimensions.reduce((sum, item) => sum + item.weight, 0);
   const weightedScore = totalWeight > 0
@@ -383,19 +327,23 @@ export function assessPoolRisk(
     : null;
 
   const score = weightedScore === null ? null : Math.round(Math.min(100, Math.max(0, weightedScore)));
-  const category: RiskCategory = score === null ? "insufficient" : riskCategoryForScore(score);
+  const category: RiskCategory = score === null
+    ? "insufficient"
+    : score <= POOL_RISK_THRESHOLDS.lowCategoryMax
+      ? "low"
+      : score <= POOL_RISK_THRESHOLDS.moderateCategoryMax
+        ? "moderate"
+        : "high";
 
   return {
+    poolId,
     poolAddress,
     poolName,
     category,
     score,
     observationCount,
     latestObservationAt,
-    observationAgeHours,
-    freshness: "fresh",
-    dimensions,
-    missingEvidence,
+    dimensions: [liquidityDim, volumeDim, volatilityDim, transactionDim, confidenceDim],
     summary: `${category[0].toUpperCase()}${category.slice(1)} market-risk assessment based on ${observationCount} successful observations.`,
   };
 }

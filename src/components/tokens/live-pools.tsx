@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Activity, ExternalLink, RefreshCw } from "lucide-react";
 
@@ -24,8 +23,8 @@ type Pool = {
 
 type PoolResponse = {
   success: boolean;
-  fetchedAt?: string;
   data?: Pool[];
+  fetchedAt?: string;
   error?: string;
 };
 
@@ -51,9 +50,9 @@ function formatDate(value?: string | null) {
 
 export default function LivePools() {
   const [pools, setPools] = useState<Pool[]>([]);
-  const [fetchedAt, setFetchedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [fetchedAt, setFetchedAt] = useState<string | null>(null);
 
   async function loadPools() {
     try {
@@ -70,13 +69,8 @@ export default function LivePools() {
         throw new Error(result.error || "Unable to load Solana pools.");
       }
 
-      const uniquePools = new Map<string, Pool>();
-      for (const pool of result.data ?? []) {
-        const address = pool.attributes.address;
-        if (address) uniquePools.set(address, pool);
-      }
-      setPools([...uniquePools.values()]);
-      setFetchedAt(result.fetchedAt ?? null);
+      setPools(result.data ?? []);
+      setFetchedAt(result.fetchedAt ?? new Date().toISOString());
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Something went wrong."
@@ -102,11 +96,13 @@ export default function LivePools() {
             Newly Discovered Solana Pools
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Live discovery feed · CoinGecko / GeckoTerminal
+            Live pool discovery · CoinGecko / GeckoTerminal
           </p>
-          <p className="mt-1 text-[10px] text-slate-500">
-            Feed fetched: {fetchedAt ? new Date(fetchedAt).toLocaleString() : "not loaded"} · separate from historical snapshots
-          </p>
+          {fetchedAt && (
+            <p className="mt-1 text-[10px] text-emerald-400/80">
+              Provider refresh: {new Date(fetchedAt).toLocaleString()} · separate from stored historical observations
+            </p>
+          )}
         </div>
 
         <button
@@ -166,14 +162,10 @@ export default function LivePools() {
                 );
 
                 return (
-                  <tr key={attributes.address ?? ""} className="hover:bg-white/[0.02]">
+                  <tr key={pool.id} className="hover:bg-white/[0.02]">
                     <td className="px-5 py-4">
                       <p className="text-xs font-semibold text-white">
-                        {attributes.address ? (
-                          <Link href={`/pools/${encodeURIComponent(attributes.address)}`} className="hover:text-violet-300">
-                            {attributes.name || "Unknown pool"}
-                          </Link>
-                        ) : (attributes.name || "Unknown pool")}
+                        {attributes.name || "Unknown pool"}
                       </p>
                       <p className="mt-1 text-[10px] text-slate-500">
                         {attributes.address
