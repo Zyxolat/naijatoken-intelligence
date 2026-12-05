@@ -15,13 +15,11 @@ export type WatchlistContextValue = {
 const WatchlistContext = createContext<WatchlistContextValue | null>(null);
 
 export function WatchlistProvider({ children }: { children: ReactNode }) {
-  const [pools, setPools] = useState<WatchedPool[]>(() => {
-    if (typeof window === "undefined") return [];
-    return readWatchlist();
-  });
+  const [pools, setPools] = useState<WatchedPool[]>([]);
 
   useEffect(() => {
     const sync = () => setPools(readWatchlist());
+    sync();
     window.addEventListener(WATCHLIST_CHANGED_EVENT, sync);
     window.addEventListener("storage", sync);
     return () => {

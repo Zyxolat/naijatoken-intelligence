@@ -19,7 +19,8 @@ export default function WatchlistClient() {
   const { pools, isSaved, add, remove } = useWatchlist();
   const [mobileMenu, setMobileMenu] = useState(false);
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [settledRequestKey, setSettledRequestKey] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [generatedAt, setGeneratedAt] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -27,23 +28,18 @@ export default function WatchlistClient() {
   const [sort, setSort] = useState("freshness");
   const [addAddress, setAddAddress] = useState("");
   const [addError, setAddError] = useState("");
+  const addresses = pools.map((pool) => pool.address).join(",");
+  const requestKey = `${refreshKey}:${addresses}`;
+  const loading = Boolean(addresses) && settledRequestKey !== requestKey;
+  const currentEntries = useMemo(() => settledRequestKey === requestKey ? entries : [], [entries, requestKey, settledRequestKey]);
 
-  async function load() {
-    setLoading(true); setError("");
-    const addresses = pools.map((pool) => pool.address).join(",");
-    if (!addresses) { setEntries([]); setGeneratedAt(new Date().toISOString()); setLoading(false); return; }
-    try {
-      const response = await fetch(`/api/watchlist?addresses=${encodeURIComponent(addresses)}`, { cache: "no-store" });
-      const result = await response.json();
-      if (!response.ok || !result.success) throw new Error(result.error || "Unable to load Watchlist observations.");
-      setEntries(result.entries ?? []); setGeneratedAt(result.generatedAt ?? null);
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to load Watchlist observations."); }
-    finally { setLoading(false); }
+  function load() {
+    setRefreshKey((current) => current + 1);
   }
 
   useEffect(() => {
-    const addresses = pools.map((pool) => pool.address).join(",");
     if (!addresses) return;
+
     const controller = new AbortController();
     async function fetchEntries() {
       try {
@@ -57,12 +53,12 @@ export default function WatchlistClient() {
         if (caught instanceof Error && caught.name === "AbortError") return;
         setError(caught instanceof Error ? caught.message : "Unable to load Watchlist observations.");
       } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted) setSettledRequestKey(`${refreshKey}:${addresses}`);
       }
     }
     void fetchEntries();
     return () => controller.abort();
-  }, [pools]);
+  }, [addresses, refreshKey]);
 
   function submitAddress(event: FormEvent) {
     event.preventDefault();
@@ -75,7 +71,7 @@ export default function WatchlistClient() {
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    const result = entries.filter((entry) => {
+    const result = currentEntries.filter((entry) => {
       const matchesQuery = !normalized || (entry.name ?? "").toLowerCase().includes(normalized) || entry.address.toLowerCase().includes(normalized) || (entry.dexId ?? "").toLowerCase().includes(normalized);
       return matchesQuery && (risk === "all" || entry.riskCategory === risk);
     });
@@ -86,12 +82,12 @@ export default function WatchlistClient() {
       if (sort === "risk") { const rank = { low: 1, moderate: 2, high: 3, insufficient: 0 }; return rank[b.riskCategory] - rank[a.riskCategory]; }
       return (b.latestObservedAt ?? "").localeCompare(a.latestObservedAt ?? "");
     });
-  }, [entries, query, risk, sort]);
+  }, [currentEntries, query, risk, sort]);
 
-  const freshCount = entries.filter((entry) => entry.fresh).length;
-  const staleCount = entries.filter((entry) => entry.stale).length;
-  const insufficientCount = entries.filter((entry) => entry.riskCategory === "insufficient").length;
-  const riskChangedCount = entries.filter((entry) => entry.riskCategoryChanged).length;
+  const freshCount = currentEntries.filter((entry) => entry.fresh).length;
+  const staleCount = currentEntries.filter((entry) => entry.stale).length;
+  const insufficientCount = currentEntries.filter((entry) => entry.riskCategory === "insufficient").length;
+  const riskChangedCount = currentEntries.filter((entry) => entry.riskCategoryChanged).length;
   const navItems = workspaceDestinations.map((item) => ({ ...item, icon: navIcons[item.label] }));
 
   return <main className="min-h-screen bg-[#090c12] text-slate-200"><div className="flex min-h-screen">{mobileMenu && <button aria-label="Close navigation" onClick={() => setMobileMenu(false)} className="fixed inset-0 z-40 bg-black/60 lg:hidden" />}<aside className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-white/[0.07] bg-[#0d1119] p-5 transition-transform lg:static lg:translate-x-0 ${mobileMenu ? "translate-x-0" : "-translate-x-full"}`}><div className="flex items-center justify-between"><Link href="/" className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-emerald-400"><Zap size={22}/></div><div><h1 className="text-sm font-bold text-white">NAIJATOKEN</h1><p className="text-[10px] tracking-[0.25em] text-violet-400">INTELLIGENCE</p></div></Link><button onClick={() => setMobileMenu(false)} className="text-slate-400 lg:hidden" aria-label="Close menu"><X size={20}/></button></div><nav className="mt-10 space-y-1">{navItems.map((item) => { const Icon = item.icon; const active = item.label === "Watchlist"; if (item.href) return <Link key={item.label} href={item.href} onClick={() => setMobileMenu(false)} aria-current={active ? "page" : undefined} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm ${active ? "bg-violet-500/15 text-violet-300" : "text-slate-400 hover:bg-white/[0.04] hover:text-white"}`}><Icon size={18}/>{item.label}</Link>; return <button key={item.label} disabled className="flex w-full cursor-not-allowed items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-600 opacity-45"><Icon size={18}/>{item.label}<span className="ml-auto text-[9px]">Unavailable</span></button>; })}</nav><div className="mt-auto rounded-2xl border border-violet-400/15 bg-violet-500/5 p-4"><p className="text-xs font-semibold text-violet-300">Browser-local Watchlist</p><p className="mt-2 text-xs leading-5 text-slate-400">Saved on this browser; no account or wallet is required.</p></div></aside>
@@ -105,7 +101,7 @@ export default function WatchlistClient() {
 
 <div className="flex flex-wrap gap-2 rounded-2xl border border-white/[0.07] bg-[#11151d] p-4"><label className="flex min-w-[220px] flex-1 items-center gap-2 rounded-lg border border-white/10 px-3"><Search size={14} className="text-slate-500"/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search name, DEX, or address" className="h-10 w-full bg-transparent text-xs text-white outline-none placeholder:text-slate-500"/></label><select value={risk} onChange={(event) => setRisk(event.target.value)} className="rounded-lg border border-white/10 bg-[#11151d] px-3 text-xs text-slate-300"><option value="all">All risk</option><option value="low">Low</option><option value="moderate">Moderate</option><option value="high">High</option><option value="insufficient">Insufficient</option></select><select value={sort} onChange={(event) => setSort(event.target.value)} className="rounded-lg border border-white/10 bg-[#11151d] px-3 text-xs text-slate-300"><option value="freshness">Most recently observed</option><option value="name">Name</option><option value="liquidity">Liquidity</option><option value="volume">24h volume</option><option value="risk">Risk category</option></select></div>
 
-{loading ? <div className="rounded-2xl border border-white/[0.07] bg-[#11151d] p-10 text-center text-xs text-slate-500">Loading Watchlist observations…</div> : error ? <div role="alert" className="rounded-2xl border border-red-400/20 bg-red-400/5 p-6 text-sm text-red-300">{error}</div> : pools.length === 0 ? <EmptyState/> : filtered.length === 0 ? <div className="rounded-2xl border border-white/[0.07] bg-[#11151d] p-10 text-center text-xs text-slate-500">No saved pools match these filters.</div> : <div className="grid gap-4 xl:grid-cols-2">{filtered.map((entry) => <EntryCard key={entry.address} entry={entry} remove={remove}/>)}</div>}
+{pools.length === 0 ? <EmptyState/> : loading ? <div className="rounded-2xl border border-white/[0.07] bg-[#11151d] p-10 text-center text-xs text-slate-500">Loading Watchlist observations…</div> : error ? <div role="alert" className="rounded-2xl border border-red-400/20 bg-red-400/5 p-6 text-sm text-red-300"><p>{error}</p><button type="button" onClick={load} className="mt-4 inline-flex items-center gap-2 rounded-lg border border-red-300/20 px-3 py-2 text-xs text-red-200"><RefreshCw size={14}/>Retry observations</button></div> : filtered.length === 0 ? <div className="rounded-2xl border border-white/[0.07] bg-[#11151d] p-10 text-center text-xs text-slate-500">No saved pools match these filters.</div> : <div className="grid gap-4 xl:grid-cols-2">{filtered.map((entry) => <EntryCard key={entry.address} entry={entry} remove={remove}/>)}</div>}
 <p className="text-[10px] text-slate-500">Last refreshed: {date(generatedAt)} · Data is sourced from Supabase stored observations and is not continuous real-time monitoring.</p></div></section></div></main>;
 }
 
