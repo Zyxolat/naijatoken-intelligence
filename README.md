@@ -33,6 +33,34 @@ These screenshots were captured from the working production application and show
 - Audited collection runs for observed, omitted, and unknown outcomes
 - Evidence-based Research Assistant for tracked Solana pools
 
+## Intelligence Engine
+
+The `/intelligence` workspace combines stored `solana_pools`, `pool_snapshots`, and collection-audit records into a searchable feed of reproducible sampled changes. It reuses `assessPoolRisk`; signal severity is a separate movement threshold and never changes the existing market-risk category. The tracked dataset is not the whole Solana market, and these observations are not financial advice, predictions, or a smart-contract security assessment.
+
+### Supported signals and severity
+
+Signals are generated only from valid stored values and distinct timestamps: liquidity increase/decrease, 24-hour volume increase/decrease, sampled price movement, 24-hour transaction activity increase/decrease, liquidity/volume divergence, an existing risk-category transition, stale observations, insufficient evidence, and recently tracked pool identities. “Recently tracked” uses `first_seen_at`; it does not claim an on-chain creation date. Risk-category transitions compare the existing risk engine applied to the latest observation prefix with its current assessment; the schema does not persist past risk assessments.
+
+For movement signals, severity uses absolute percentage change between the latest two comparable observations for that pool and metric. Low starts at liquidity/volume 20%, price 8%, and transactions 20%. Moderate starts at liquidity 35%, volume 40%, price 15%, and transactions 40%. High starts at liquidity 60%, volume 65%, price 35%, and transactions 80%. The moderate/high liquidity, volume, and price boundaries reuse thresholds already documented by the risk methodology; low is half the moderate boundary, and transaction high is twice its existing 40% decline threshold. Transaction thresholds apply symmetrically to increases and decreases. Values below the low boundary do not create a movement signal. A previous value of zero or a missing baseline makes percentage change unavailable, not infinite. Liquidity/volume divergence is moderate only when both comparable changes cross their moderate boundaries in opposite directions. Newly tracked, stale, insufficient-evidence, and risk-category-transition signals are informational except that a risk transition is labeled moderate; their severity is not a risk score.
+
+### Historical comparison and confidence
+
+Each movement compares the two latest valid, distinct timestamped values for the same pool and metric. Missing values are skipped, not treated as zero; the previous/current timestamps make any gap visible. The engine does not calculate an anomaly baseline from unrelated pools, and it does not label ordinary changes below the published thresholds. Snapshot frequency is typically daily, so results describe sampled changes rather than intraday activity.
+
+Data confidence is distinct from market risk: strong requires at least five distinct observations, freshness within seven days, and two valid values in at least three market fields; moderate requires at least three fresh observations and two comparable fields; limited means at least two fresh observations without those stronger conditions; insufficient means fewer than two observations; stale means the newest observation is older than seven days. A newer `not_returned` or `unknown` collection outcome downgrades otherwise strong/moderate evidence to limited and is explicitly not interpreted as pool inactivity. These are transparent evidence tiers, not statistical certainty.
+
+The risk panel uses the existing risk engine's category, score, dimensions, and reasons. Missing or stale evidence can leave risk insufficient. This market/liquidity assessment is not a smart-contract audit, token-safety verdict, or guarantee. Survival sections reuse the collection-audit definition: a pool is eligible at the exact 7-, 30-, or 90-day boundary from its first successful observation, and only a successful observation on or after that boundary confirms re-observation. `not_returned`, `unknown`, and unresolved outcomes are shown separately; they do not mean dead or inactive.
+
+### APIs and limits
+
+- `GET /api/intelligence/overview` returns summary, tracked-population insights, risk distribution, survival cohorts, methodology, collection status, and coverage metadata.
+- `GET /api/intelligence/signals` accepts `q`, `category`, `severity`, `risk`, `dex`, `freshness`, `sort`, `page`, and `pageSize`. Search is case-insensitive across stored pool name/pair labels, address, and DEX. A normalized token-symbol column does not exist.
+- `GET /api/intelligence/signals/{signalId}` recalculates and returns the current signal evidence, existing risk dimensions, and investigation links. Signal IDs can expire when underlying observations change.
+
+Handlers use server-only Supabase access and `Cache-Control: no-store`; the bounded dataset is reused for up to 60 seconds within a warm server process, and responses include its generation time. No migration or paid service was added. Dataset reads are capped at 5,000 pool identities, 50,000 snapshots, and 50,000 audit rows per request. Responses disclose when a cap is reached; summaries and filters then apply only to the loaded scope. Liquidity and volume aggregate each pool's latest valid value, whose timestamps may differ. DEX distribution and concentration describe only tracked records. There are no durable alerts or subscriptions, intraday collection, normalized token symbols, holder/wallet-flow data, or contract-security analysis.
+
+Run the unit suite with `npm test`; run `npm run lint`, `npx tsc --noEmit`, and `npm run build` for static and production checks.
+
 ## Requirements
 
 - Node.js 20+

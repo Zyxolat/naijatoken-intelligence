@@ -334,11 +334,11 @@ export default function Home() {
               <Cpu size={17} />
               <span className="text-xs font-semibold">Intelligence Engine</span>
             </div>
-            <p className="text-xs leading-5 text-slate-400">The evidence-based Research Assistant is available in the workspace.</p>
-            <div className="mt-4 flex items-center gap-2 text-[10px] text-emerald-400">
+            <p className="text-xs leading-5 text-slate-400">Explore sampled market changes with supporting stored-observation evidence.</p>
+            <Link href="/intelligence" className="mt-4 inline-flex items-center gap-2 text-[10px] text-emerald-400 hover:text-emerald-300">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              Dashboard analytics
-            </div>
+              Open Intelligence Engine
+            </Link>
           </div>
 
           <div className="mt-5 flex items-center gap-3 border-t border-white/[0.07] pt-5">

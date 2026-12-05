@@ -9,12 +9,12 @@ describe("workspace navigation", () => {
       ["Survival Intelligence", "/#survival"],
       ["Research Assistant", "/research"],
       ["Watchlist", "/watchlist"],
+      ["Intelligence Engine", "/intelligence"],
     ]);
   });
 
-  it("keeps unavailable destinations without a pretend route", () => {
+  it("keeps only unimplemented destinations unavailable", () => {
     expect(workspaceDestinations.filter((item) => item.href === null).map((item) => item.label)).toEqual([
-      "Intelligence Engine",
     ]);
   });
 
@@ -24,6 +24,7 @@ describe("workspace navigation", () => {
     expect(activeWorkspaceLabel("/", "")).toBe("Overview");
     expect(activeWorkspaceLabel("/research", "")).toBe("Research Assistant");
     expect(activeWorkspaceLabel("/watchlist", "")).toBe("Watchlist");
+    expect(activeWorkspaceLabel("/intelligence", "")).toBe("Intelligence Engine");
   });
 
   it("builds an encoded pool detail route for search results", () => {
