@@ -10,7 +10,7 @@ Start with the Market Overview and point out tracked-pool population, latest sna
 
 ## 0:30–1:00 — Discover and open a real pool
 
-Use the homepage search or scroll to **Tracked Pool Discovery**. Search a provider pair name or a real pool address from the current production data.
+Use the homepage search or scroll to **Tracked Pool Discovery**. Search by pair/provider name or pool address from the current production data. There is no normalized token-symbol search index.
 
 Open a real pool from the results. On the pool detail, distinguish:
 
@@ -65,3 +65,10 @@ Close by explaining the system's boundaries:
 ## Judge-safe real-data choices
 
 Use only a pool, timestamp, metric, and risk value visible in the running production application at demonstration time. If a pool is stale or omitted, describe that limitation rather than substituting a previous or invented value.
+
+## Submission checklist
+
+- Written demonstration script: completed.
+- **Public demo video (YouTube, Loom, or X; maximum three minutes): TO BE ADDED BEFORE SUBMISSION.**
+
+The text above is a recording guide, not a public video and not evidence that the video requirement has been completed.
