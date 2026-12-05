@@ -31,6 +31,7 @@ These screenshots were captured from the working production application and show
 - Liquidity history and survival cohorts
 - Explainable pool risk assessments
 - Audited collection runs for observed, omitted, and unknown outcomes
+- Evidence-based Research Assistant for tracked Solana pools
 
 ## Requirements
 
@@ -236,3 +237,11 @@ The core differentiator is explainable risk intelligence backed by historical ob
 
 - Demo: https://naijatoken-intelligence.vercel.app/
 - Repository: https://github.com/Zyxolat/naijatoken-intelligence
+
+## Evidence-Based Research Assistant
+
+The `/research` route provides a deterministic evidence-based report for one tracked Solana pool. It searches real `solana_pools` records, retrieves at most 365 snapshots by default (API maximum 1,000), reuses `assessPoolRisk`, and displays recorded observations, existing-risk evidence, historical changes, missing fields, freshness, survival horizons, and unresolved investigations.
+
+Data flow: browser search → `/api/pools?lookup=1` → selection → `/api/research?address=<poolAddress>&limit=<limit>` → server-side Supabase `solana_pools`, `pool_snapshots`, and collection-audit queries → existing risk engine and bounded report calculations. The API validates Solana Base58 pool addresses, limits history, uses parameterized Supabase queries, never returns service credentials, and uses `no-store` caching.
+
+The assistant does not call an LLM or paid AI provider. Missing liquidity, volume, price, transactions, and survival evidence remain missing; they are not converted to zero or interpreted as inactivity or safety. The report is market/liquidity research, not a smart-contract audit or investment recommendation.

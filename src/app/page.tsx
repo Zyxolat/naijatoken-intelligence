@@ -334,7 +334,7 @@ export default function Home() {
               <Cpu size={17} />
               <span className="text-xs font-semibold">Intelligence Engine</span>
             </div>
-            <p className="text-xs leading-5 text-slate-400">Research Assistant features are not available yet.</p>
+            <p className="text-xs leading-5 text-slate-400">The evidence-based Research Assistant is available in the workspace.</p>
             <div className="mt-4 flex items-center gap-2 text-[10px] text-emerald-400">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
               Dashboard analytics
@@ -582,9 +582,9 @@ export default function Home() {
                   <p className="mt-1 text-xs leading-5 text-slate-400">Explore token activity, liquidity changes and emerging market patterns.</p>
                 </div>
               </div>
-              <button disabled title="Research Assistant is not available yet" className="flex cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-white/40 px-4 py-3 text-xs font-semibold text-slate-700">
-                Research Assistant unavailable <Sparkles size={14} />
-              </button>
+              <Link href="/research" className="flex items-center justify-center gap-2 rounded-xl bg-violet-500 px-4 py-3 text-xs font-semibold text-white hover:bg-violet-400">
+                Explore Research <Sparkles size={14} />
+              </Link>
             </div>
 
             <footer className="flex flex-col justify-between gap-2 border-t border-white/[0.07] pt-5 text-[10px] text-slate-600 sm:flex-row">
