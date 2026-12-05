@@ -95,10 +95,10 @@ export default function GlobalPoolSearch({ className = "" }: { className?: strin
                 inputRef.current?.blur();
               }
             }}
-            aria-label="Search tracked tokens and pools"
+            aria-label="Search tracked pools by pair name or address"
             aria-controls={resultsId}
             autoComplete="off"
-            placeholder="Search name, symbol, or address"
+            placeholder="Search pair name or address"
             className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-slate-500"
           />
           {query && (

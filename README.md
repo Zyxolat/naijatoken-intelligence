@@ -4,6 +4,14 @@ A Next.js dashboard for discovering Solana pools and analyzing stored pool obser
 
 **Production demo:** https://naijatoken-intelligence.vercel.app/
 
+**3-minute judge demonstration:** [DEMO.md](DEMO.md)
+
+## Implemented product status
+
+- Implemented: Solana pool discovery, tracked-pair/address search, pool detail, stored observation charts, existing market-risk intelligence, Research Assistant reports, browser-local Watchlist, audited collection/survival analytics, and the Intelligence Engine.
+- Implemented: live CoinGecko / GeckoTerminal discovery is separated from timestamped Supabase observations.
+- Not implemented: wallet analytics, holder/insider tracking, smart-contract audits, predictive AI, guaranteed safety predictions, continuous real-time monitoring, or account-synced Watchlists.
+
 ## Production screenshots
 
 These screenshots were captured from the working production application and show real provider and stored-observation data at capture time.

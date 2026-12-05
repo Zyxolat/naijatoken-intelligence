@@ -380,8 +380,13 @@ export default function Home() {
                   <span className="h-2 w-2 rounded-full bg-emerald-400" />
                   <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-400">Solana ecosystem intelligence</p>
                 </div>
-                <h2 className="text-2xl font-bold tracking-tight text-white md:text-3xl">Market Overview</h2>
-                <p className="mt-2 text-sm text-slate-400">Understand the market. Discover opportunities. Track token survival.</p>
+                <h2 className="text-2xl font-bold tracking-tight text-white md:text-3xl">Discover the signal. Understand the market. Stay ahead.</h2>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Explore emerging Solana pools, compare evidence-backed market-risk assessments, and investigate survival cohorts without confusing missing observations with failure.</p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Link href="#discover" className="rounded-xl bg-violet-500 px-4 py-3 text-xs font-semibold text-white hover:bg-violet-400">Discover pools</Link>
+                  <Link href="/intelligence" className="rounded-xl border border-violet-400/20 bg-violet-500/10 px-4 py-3 text-xs font-semibold text-violet-200">Open Intelligence Engine</Link>
+                  <Link href="/research" className="rounded-xl border border-white/10 px-4 py-3 text-xs font-semibold text-slate-300">Research a pool</Link>
+                </div>
               </div>
               <div className="flex items-center gap-2 self-start rounded-lg border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-[10px] text-amber-300 sm:self-auto">
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
@@ -536,7 +541,7 @@ export default function Home() {
                       <div className="mb-2 flex justify-between text-xs">
                         <span className="text-slate-400">{cohort.label} cohort</span>
                         <span className={`font-semibold ${cohort.status === "pending" ? "text-amber-300" : "text-emerald-300"}`}>
-                          {survivalError ? "Unavailable" : cohort.status === "pending" ? "Pending" : "Evaluating"}
+                          {survivalError ? "Unavailable" : !survival ? "Loading" : cohort.status === "pending" ? "Pending" : "Evaluating"}
                         </span>
                       </div>
                       <p className="mb-2 text-[10px] text-slate-500">

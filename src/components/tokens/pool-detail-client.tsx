@@ -7,6 +7,7 @@ import { ArrowLeft, Clipboard, ExternalLink, RefreshCw } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { PoolRiskAssessment } from "@/lib/risk/pool-risk";
 import WatchlistButton from "@/components/watchlist/watchlist-button";
+import { selectLiveMarketSource } from "@/lib/pool-market-source";
 
 type Snapshot = {
   observed_at: string;
@@ -163,7 +164,7 @@ export default function PoolDetailClient({ params }: { params: Promise<{ poolAdd
     <main className="min-h-screen bg-[#090c12] p-6 text-slate-100">
       <div className="mx-auto max-w-6xl rounded-2xl border border-red-400/20 bg-red-400/5 p-6">
         <p className="text-red-300">{error}</p>
-        <Link href="/" className="mt-4 inline-flex items-center gap-2 text-xs text-violet-300"><ArrowLeft size={14} /> Back to dashboard</Link>
+        <div className="mt-4 flex flex-wrap gap-3"><button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-lg border border-red-300/20 px-3 py-2 text-xs text-red-200"><RefreshCw size={14} /> Retry pool data</button><Link href="/" className="inline-flex items-center gap-2 text-xs text-violet-300"><ArrowLeft size={14} /> Back to dashboard</Link></div>
       </div>
     </main>
   );
@@ -184,10 +185,11 @@ export default function PoolDetailClient({ params }: { params: Promise<{ poolAdd
     })(),
   })).filter((point) => Number.isFinite(new Date(point.observedAt).getTime()));
 
-  const marketPrice = data.live?.priceUsd ?? numberValue(latest?.price_usd);
-  const marketLiquidity = data.live?.liquidityUsd ?? numberValue(latest?.liquidity_usd);
-  const marketVolume = data.live?.volume24hUsd ?? numberValue(latest?.volume_24h_usd);
-  const providerChange = data.live?.priceChange24h ?? (latest ? numberValue(latest.price_change_24h) : null);
+  const liveMarket = selectLiveMarketSource(data.live);
+  const marketPrice = liveMarket.price;
+  const marketLiquidity = liveMarket.liquidityUsd;
+  const marketVolume = liveMarket.volume24hUsd;
+  const providerChange = liveMarket.priceChange24h;
 
   function chart(key: "price" | "liquidity" | "volume" | "transactions", title: string, color: string) {
     const available = chartData.filter((point) => point[key] !== null).length;
@@ -215,7 +217,7 @@ export default function PoolDetailClient({ params }: { params: Promise<{ poolAdd
 
   const warnings: string[] = [];
   if (latestAge !== null && latestAge > 168) warnings.push("The latest stored observation is stale (older than 7 days).");
-  if (marketLiquidity !== null && marketLiquidity < 2500) warnings.push("Very low observed liquidity: below $2,500.");
+  if (marketLiquidity !== null && marketLiquidity < 2500) warnings.push("The live provider reports liquidity below $2,500.");
   if (data.observations.length < 2) warnings.push("Very limited observation history: fewer than two stored observations.");
   if (data.risk.dimensions.some((dimension) => dimension.status === "insufficient")) warnings.push("One or more risk dimensions have missing evidence.");
 
@@ -253,7 +255,7 @@ export default function PoolDetailClient({ params }: { params: Promise<{ poolAdd
         </section>
 
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {[["Latest price", usd(marketPrice)], ["24h change", providerChange === null ? "—" : `${providerChange > 0 ? "+" : ""}${providerChange.toFixed(2)}%`], ["24h volume", usd(marketVolume, true)], ["Liquidity", usd(marketLiquidity, true)], ["Latest observation", latest ? formatDate(latest.observed_at) : "No snapshot"]].map(([label, value]) => (
+          {[[`Live price · provider`, marketPrice === null ? "Provider unavailable" : usd(marketPrice)], [`Live 24h change · provider`, providerChange === null ? "Provider unavailable" : `${providerChange > 0 ? "+" : ""}${providerChange.toFixed(2)}%`], [`Live 24h volume · provider`, marketVolume === null ? "Provider unavailable" : usd(marketVolume, true)], [`Live liquidity · provider`, marketLiquidity === null ? "Provider unavailable" : usd(marketLiquidity, true)], [`Latest stored observation`, latest ? formatDate(latest.observed_at) : "No snapshot"]].map(([label, value]) => (
             <div key={label} className="rounded-xl border border-white/[0.07] bg-[#11151d] p-4"><p className="text-[10px] text-slate-500">{label}</p><p className="mt-2 text-sm font-semibold text-white">{value}</p></div>
           ))}
         </section>
@@ -288,7 +290,7 @@ export default function PoolDetailClient({ params }: { params: Promise<{ poolAdd
         </section>
 
         <div className="rounded-xl border border-violet-400/15 bg-violet-400/5 px-4 py-3 text-[10px] leading-5 text-slate-400">
-          {data.live ? "Provider-reported live fields are separate from the stored Supabase snapshots below." : "Live provider data is currently unavailable; only stored Supabase observations are shown."}
+          {data.live ? "Provider-reported live fields are separate from the timestamped Supabase snapshots below." : "Live provider fields are unavailable; provider cards show unavailable, while timestamped stored observations remain separate."}
           {data.liveError ? ` Live error: ${data.liveError}` : ""} Data by CoinGecko / GeckoTerminal.
         </div>
 

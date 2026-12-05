@@ -34,7 +34,7 @@ function change(value: number | null) { return value === null ? "Not calculable"
 
 export default function ResearchAssistantClient() {
   const [mobileMenu, setMobileMenu] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("address")?.trim() ?? "");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [selected, setSelected] = useState<SearchResult | null>(null);
   const [searching, setSearching] = useState(false);
@@ -42,6 +42,29 @@ export default function ResearchAssistantClient() {
   const [error, setError] = useState("");
   const [report, setReport] = useState<ResearchReport | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const address = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("address")?.trim();
+    if (!address) return;
+    const deepLinkAddress: string = address;
+    const controller = new AbortController();
+    async function loadDeepLink() {
+      setAnalyzing(true); setError("");
+      try {
+        const response = await fetch(`/api/research?address=${encodeURIComponent(deepLinkAddress)}&limit=365`, { cache: "no-store", signal: controller.signal });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error || "Unable to generate the research report.");
+        setReport(result);
+        setResults([]);
+        setError("");
+      } catch (caught) {
+        if (caught instanceof Error && caught.name === "AbortError") return;
+        setReport(null); setError(caught instanceof Error ? caught.message : "Unable to generate the research report.");
+      } finally { if (!controller.signal.aborted) setAnalyzing(false); }
+    }
+    void loadDeepLink();
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const normalized = query.trim();
@@ -118,13 +141,13 @@ export default function ResearchAssistantClient() {
             <div className="flex items-end justify-between gap-4"><div><div className="mb-2 flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-violet-400"/><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-violet-300">Recorded market evidence</p></div><h2 className="text-2xl font-bold text-white md:text-3xl">Research Assistant</h2><p className="mt-2 max-w-2xl text-sm text-slate-400">Investigate a tracked Solana pool using timestamped observations and the existing explainable risk engine.</p></div></div>
 
             <div className="relative rounded-2xl border border-white/[0.07] bg-[#11151d] p-4 md:p-5">
-              <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row"><div className="relative flex-1"><Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={17}/><input ref={inputRef} value={query} onChange={(event) => { setQuery(event.target.value); setSelected(null); setError(""); }} aria-label="Search pool name, symbol, or address" placeholder="Search pool name, pair symbol, or address" className="h-12 w-full rounded-xl border border-white/10 bg-white/[0.03] pl-11 pr-4 text-sm text-white outline-none placeholder:text-slate-500 focus:border-violet-400/50"/></div><button type="submit" disabled={analyzing} className="h-12 rounded-xl bg-violet-500 px-5 text-sm font-semibold text-white disabled:opacity-60">{analyzing ? "Analyzing…" : selected ? "Analyze selected pool" : "Analyze pool"}</button></form>
+              <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row"><div className="relative flex-1"><Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={17}/><input ref={inputRef} value={query} onChange={(event) => { setQuery(event.target.value); setSelected(null); setError(""); }} aria-label="Search pool name or address" placeholder="Search pool name or address" className="h-12 w-full rounded-xl border border-white/10 bg-white/[0.03] pl-11 pr-4 text-sm text-white outline-none placeholder:text-slate-500 focus:border-violet-400/50"/></div><button type="submit" disabled={analyzing} className="h-12 rounded-xl bg-violet-500 px-5 text-sm font-semibold text-white disabled:opacity-60">{analyzing ? "Analyzing…" : selected ? "Analyze selected pool" : "Analyze pool"}</button></form>
               {query.trim() && <div className="absolute left-4 right-4 top-[74px] z-20 max-h-72 overflow-y-auto rounded-xl border border-white/10 bg-[#171d29] shadow-xl sm:right-36 md:right-44">{searching ? <p className="p-4 text-xs text-slate-400">Searching tracked pools…</p> : results.length ? results.map((pool) => <button key={pool.address} type="button" onClick={() => { setSelected(pool); setQuery(pool.name || pool.address); setResults([]); }} className="block w-full border-b border-white/[0.05] px-4 py-3 text-left hover:bg-white/[0.05]"><span className="block text-xs font-semibold text-white">{pool.name || "Tracked Solana pool"}</span><span className="mt-1 block truncate text-[10px] text-slate-500">{pool.address}</span></button>) : <p className="p-4 text-xs text-slate-400">No tracked pool records match “{query.trim()}”.</p>}</div>}
             </div>
 
             {error && <div role="alert" className="rounded-2xl border border-red-400/20 bg-red-400/5 p-5 text-sm text-red-300">{error}</div>}
 
-            {!report && !error && <div className="grid min-h-[280px] place-items-center rounded-2xl border border-dashed border-white/10 bg-[#11151d]/50 p-8 text-center"><div><Sparkles className="mx-auto text-violet-400"/><p className="mt-4 text-sm font-semibold text-white">Select a real tracked pool</p><p className="mt-2 max-w-md text-xs leading-5 text-slate-500">Search by name, pair symbol, or pool address. The report will clearly separate observations, calculations, and interpretations.</p></div></div>}
+            {!report && !error && <div className="grid min-h-[280px] place-items-center rounded-2xl border border-dashed border-white/10 bg-[#11151d]/50 p-8 text-center"><div><Sparkles className="mx-auto text-violet-400"/><p className="mt-4 text-sm font-semibold text-white">Select a real tracked pool</p><p className="mt-2 max-w-md text-xs leading-5 text-slate-500">Search by tracked pair name or pool address. The report will clearly separate observations, calculations, and interpretations.</p></div></div>}
 
             {report && <ResearchReportView report={report} analyzing={analyzing} refresh={() => analyze(report.pool.address)} copyReport={copyReport}/>}
           </div>
