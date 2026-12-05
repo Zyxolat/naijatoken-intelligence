@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Copy, ExternalLink, RefreshCw, Search, Sparkles, Menu, X, LayoutDashboard, Compass, Activity, Cpu, Eye, Wallet, Zap } from "lucide-react";
 import { poolDetailHref, workspaceDestinations } from "@/lib/workspace-navigation";
 import WatchlistButton from "@/components/watchlist/watchlist-button";
-import { shouldShowPoolSearch } from "@/lib/research/search-state";
+import { readResearchAddress, shouldShowPoolSearch } from "@/lib/research/search-state";
 
 type SearchResult = { address: string; name: string | null };
 type ResearchReport = {
@@ -35,7 +35,7 @@ function change(value: number | null) { return value === null ? "Not calculable"
 
 export default function ResearchAssistantClient() {
   const [mobileMenu, setMobileMenu] = useState(false);
-  const [query, setQuery] = useState(() => typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("address")?.trim() ?? "");
+  const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [selected, setSelected] = useState<SearchResult | null>(null);
   const [searching, setSearching] = useState(false);
@@ -45,7 +45,7 @@ export default function ResearchAssistantClient() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const address = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("address")?.trim();
+    const address = readResearchAddress(window.location.search);
     if (!address) return;
     const deepLinkAddress: string = address;
     const controller = new AbortController();
@@ -56,6 +56,8 @@ export default function ResearchAssistantClient() {
         const result = await response.json();
         if (!response.ok || !result.success) throw new Error(result.error || "Unable to generate the research report.");
         setReport(result);
+        setQuery(result.pool.name || deepLinkAddress);
+        setSelected({ address: result.pool.address, name: result.pool.name });
         setResults([]);
         setError("");
       } catch (caught) {
