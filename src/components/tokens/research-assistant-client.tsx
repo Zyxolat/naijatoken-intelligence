@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Copy, ExternalLink, RefreshCw, Search, Sparkles, Menu, X, LayoutDashboard, Compass, Activity, Cpu, Eye, Wallet, Zap } from "lucide-react";
 import { poolDetailHref, workspaceDestinations } from "@/lib/workspace-navigation";
 import WatchlistButton from "@/components/watchlist/watchlist-button";
+import { shouldShowPoolSearch } from "@/lib/research/search-state";
 
 type SearchResult = { address: string; name: string | null };
 type ResearchReport = {
@@ -68,7 +69,7 @@ export default function ResearchAssistantClient() {
 
   useEffect(() => {
     const normalized = query.trim();
-    if (!normalized) return;
+    if (!shouldShowPoolSearch(query, Boolean(selected))) return;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setSearching(true); setError("");
@@ -83,7 +84,7 @@ export default function ResearchAssistantClient() {
       } finally { if (!controller.signal.aborted) setSearching(false); }
     }, 250);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [query]);
+  }, [query, selected]);
 
   async function analyze(address: string) {
     setAnalyzing(true); setError("");
@@ -142,7 +143,7 @@ export default function ResearchAssistantClient() {
 
             <div className="relative rounded-2xl border border-white/[0.07] bg-[#11151d] p-4 md:p-5">
               <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row"><div className="relative flex-1"><Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={17}/><input ref={inputRef} value={query} onChange={(event) => { setQuery(event.target.value); setSelected(null); setError(""); }} aria-label="Search pool name or address" placeholder="Search pool name or address" className="h-12 w-full rounded-xl border border-white/10 bg-white/[0.03] pl-11 pr-4 text-sm text-white outline-none placeholder:text-slate-500 focus:border-violet-400/50"/></div><button type="submit" disabled={analyzing} className="h-12 rounded-xl bg-violet-500 px-5 text-sm font-semibold text-white disabled:opacity-60">{analyzing ? "Analyzing…" : selected ? "Analyze selected pool" : "Analyze pool"}</button></form>
-              {query.trim() && <div className="absolute left-4 right-4 top-[74px] z-20 max-h-72 overflow-y-auto rounded-xl border border-white/10 bg-[#171d29] shadow-xl sm:right-36 md:right-44">{searching ? <p className="p-4 text-xs text-slate-400">Searching tracked pools…</p> : results.length ? results.map((pool) => <button key={pool.address} type="button" onClick={() => { setSelected(pool); setQuery(pool.name || pool.address); setResults([]); }} className="block w-full border-b border-white/[0.05] px-4 py-3 text-left hover:bg-white/[0.05]"><span className="block text-xs font-semibold text-white">{pool.name || "Tracked Solana pool"}</span><span className="mt-1 block truncate text-[10px] text-slate-500">{pool.address}</span></button>) : <p className="p-4 text-xs text-slate-400">No tracked pool records match “{query.trim()}”.</p>}</div>}
+              {shouldShowPoolSearch(query, Boolean(selected)) && <div className="absolute left-4 right-4 top-[74px] z-20 max-h-72 overflow-y-auto rounded-xl border border-white/10 bg-[#171d29] shadow-xl sm:right-36 md:right-44">{searching ? <p className="p-4 text-xs text-slate-400">Searching tracked pools…</p> : results.length ? results.map((pool) => <button key={pool.address} type="button" onClick={() => { setSelected(pool); setQuery(pool.name || pool.address); setResults([]); }} className="block w-full border-b border-white/[0.05] px-4 py-3 text-left hover:bg-white/[0.05]"><span className="block text-xs font-semibold text-white">{pool.name || "Tracked Solana pool"}</span><span className="mt-1 block truncate text-[10px] text-slate-500">{pool.address}</span></button>) : <p className="p-4 text-xs text-slate-400">No tracked pool records match “{query.trim()}”.</p>}</div>}
             </div>
 
             {error && <div role="alert" className="rounded-2xl border border-red-400/20 bg-red-400/5 p-5 text-sm text-red-300">{error}</div>}
@@ -160,6 +161,7 @@ export default function ResearchAssistantClient() {
 function ResearchReportView({ report, analyzing, refresh, copyReport }: { report: ResearchReport; analyzing: boolean; refresh: () => void; copyReport: () => Promise<void> }) {
   const categoryStyle = report.risk.category === "high" ? "text-red-300 border-red-400/20 bg-red-400/5" : report.risk.category === "moderate" ? "text-amber-300 border-amber-400/20 bg-amber-400/5" : report.risk.category === "low" ? "text-emerald-300 border-emerald-400/20 bg-emerald-400/5" : "text-slate-300 border-white/10 bg-white/[0.03]";
   return <div className="space-y-5">
+    <p className="text-[10px] leading-5 text-slate-500">Market observations: CoinGecko / GeckoTerminal. Risk and historical changes are calculated from stored Supabase snapshots.</p>
     <div className="flex flex-col justify-between gap-3 rounded-2xl border border-white/[0.07] bg-[#11151d] p-5 md:flex-row md:items-center"><div><p className="text-lg font-semibold text-white">{report.pool.name || "Tracked Solana pool"}</p><p className="mt-1 break-all text-[11px] text-slate-500">{report.pool.address}</p><p className="mt-2 text-[10px] text-slate-400">Evidence observed through {date(report.marketPicture.latestObservedAt)} · Report generated {date(report.generatedAt)}</p></div><div className="flex flex-wrap gap-2"><WatchlistButton address={report.pool.address} name={report.pool.name}/><button onClick={refresh} disabled={analyzing} className="flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs text-slate-300 hover:text-white"><RefreshCw size={14} className={analyzing ? "animate-spin" : ""}/>Refresh</button><button onClick={() => void copyReport()} className="flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs text-slate-300 hover:text-white"><Copy size={14}/>Copy</button><Link href={poolDetailHref(report.pool.address)} className="flex items-center gap-2 rounded-xl border border-violet-400/20 bg-violet-500/10 px-3 py-2 text-xs text-violet-300">Pool detail <ExternalLink size={14}/></Link></div></div>
 
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Liquidity" value={usd(report.marketPicture.latestLiquidityUsd)} note={report.marketPicture.latestObservedAt ? `Observed ${date(report.marketPicture.latestObservedAt)}` : "No valid observation"}/><Metric label="24h volume" value={usd(report.marketPicture.latestVolume24hUsd)} note={report.marketPicture.latestObservedAt ? `Observed ${date(report.marketPicture.latestObservedAt)}` : "No valid observation"}/><Metric label="Price" value={usd(report.marketPicture.latestPriceUsd)} note={report.marketPicture.latestObservedAt ? `Observed ${date(report.marketPicture.latestObservedAt)}` : "No valid observation"}/><Metric label="24h transactions" value={report.marketPicture.latestTransactions24h === null ? "Missing" : report.marketPicture.latestTransactions24h.toLocaleString()} note={report.marketPicture.latestTransactionBuys !== null ? `${report.marketPicture.latestTransactionBuys.toLocaleString()} buys · ${report.marketPicture.latestTransactionSells?.toLocaleString() ?? "?"} sells` : "No valid h24 buys/sells"}/></div>

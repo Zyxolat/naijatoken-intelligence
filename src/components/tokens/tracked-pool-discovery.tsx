@@ -46,7 +46,7 @@ export default function TrackedPoolDiscovery() {
 
   return <section className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#11151d]">
     <div className="flex flex-wrap items-end justify-between gap-3 border-b border-white/[0.07] p-5">
-      <div><p className="text-sm font-semibold text-white">Tracked Pool Discovery</p><p className="mt-1 text-xs text-slate-500">Search stored pair names and pool addresses · {total} matches</p></div>
+      <div><p className="text-sm font-semibold text-white">Tracked Pool Discovery</p><p className="mt-1 text-xs text-slate-500">CoinGecko / GeckoTerminal observations · {total} matches</p></div>
       <div className="flex flex-wrap gap-2">
         <label className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2"><Search size={14} className="text-slate-500" /><input value={q} onChange={(event) => { setQ(event.target.value); setPage(1); setLoading(true); }} aria-label="Search tracked pair names or addresses" placeholder="Pair name or address" className="w-48 bg-transparent text-xs text-white outline-none placeholder:text-slate-600" /></label>
         <select value={risk} onChange={(event) => { setRisk(event.target.value); setPage(1); setLoading(true); }} className="rounded-lg border border-white/10 bg-[#11151d] px-3 py-2 text-xs text-slate-300"><option value="all">All risk</option><option value="low">Low</option><option value="moderate">Moderate</option><option value="high">High</option><option value="insufficient">Insufficient</option></select>

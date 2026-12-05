@@ -421,6 +421,10 @@ export default function Home() {
               />
             </div>
 
+            <p className="text-[10px] leading-5 text-slate-500">
+              Market observations are provided by CoinGecko / GeckoTerminal and stored in Supabase; survival cohorts use collection audit records.
+            </p>
+
             <div className="grid gap-5 xl:grid-cols-[1.65fr_1fr]">
               <div className="rounded-2xl border border-white/[0.07] bg-[#11151d] p-5 md:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">

@@ -84,7 +84,7 @@ export default function PoolRiskIntelligence() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-lg font-semibold text-white">Pool Risk Intelligence</p>
-          <p className="mt-1 text-xs text-slate-500">Explainable market-risk assessment from stored observations</p>
+          <p className="mt-1 text-xs text-slate-500">Explainable market-risk assessment from CoinGecko / GeckoTerminal observations stored in Supabase</p>
         </div>
         <span className="rounded-lg border border-violet-400/20 bg-violet-400/10 px-3 py-2 text-[10px] text-violet-300">
           HIGHER SCORE = HIGHER RISK
