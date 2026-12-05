@@ -6,6 +6,7 @@ import GlobalPoolSearch from "@/components/tokens/global-pool-search";
 import { ArrowLeft, Clipboard, ExternalLink, RefreshCw } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { PoolRiskAssessment } from "@/lib/risk/pool-risk";
+import WatchlistButton from "@/components/watchlist/watchlist-button";
 
 type Snapshot = {
   observed_at: string;
@@ -238,7 +239,10 @@ export default function PoolDetailClient({ params }: { params: Promise<{ poolAdd
                 <span className="hidden sm:inline">{address}</span><span className="sm:hidden">{shorten(address)}</span><Clipboard size={13} /><span className="text-emerald-300">{copied ? "Copied" : "Copy"}</span>
               </button>
             </div>
-            <a href={`https://solscan.io/account/${encodeURIComponent(address)}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-lg bg-violet-500 px-3 py-2 text-xs font-semibold text-white">Solscan <ExternalLink size={14} /></a>
+            <div className="flex flex-wrap gap-2">
+              <WatchlistButton address={address} name={data.pool.pool_name} />
+              <a href={`https://solscan.io/account/${encodeURIComponent(address)}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-lg bg-violet-500 px-3 py-2 text-xs font-semibold text-white">Solscan <ExternalLink size={14} /></a>
+            </div>
           </div>
           <div className="mt-5 grid gap-3 text-[11px] sm:grid-cols-2 lg:grid-cols-4">
             <div><p className="text-slate-500">Network</p><p className="mt-1 text-slate-200">Solana</p></div>

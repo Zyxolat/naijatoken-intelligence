@@ -245,3 +245,11 @@ The `/research` route provides a deterministic evidence-based report for one tra
 Data flow: browser search → `/api/pools?lookup=1` → selection → `/api/research?address=<poolAddress>&limit=<limit>` → server-side Supabase `solana_pools`, `pool_snapshots`, and collection-audit queries → existing risk engine and bounded report calculations. The API validates Solana Base58 pool addresses, limits history, uses parameterized Supabase queries, never returns service credentials, and uses `no-store` caching.
 
 The assistant does not call an LLM or paid AI provider. Missing liquidity, volume, price, transactions, and survival evidence remain missing; they are not converted to zero or interpreted as inactivity or safety. The report is market/liquidity research, not a smart-contract audit or investment recommendation.
+
+## Watchlist
+
+The Watchlist is browser-local for the first version. It stores only validated pool addresses, display names, and save timestamps in `localStorage` under `naijatoken.watchlist.v1`. There is no authentication in the application, so this avoids inventing users or maintaining shared public watchlists. Entries persist across refreshes in the same browser, but are not synced across devices or browsers and may be lost if browser storage is cleared.
+
+The user journey is Discover Tokens or Pool Detail or Research Assistant → Add to Watchlist → Watchlist monitoring → Pool Detail or Research Assistant. Duplicate addresses are prevented and removal is idempotent.
+
+Watchlist metrics use stored Supabase snapshots. The `/api/watchlist` endpoint accepts only validated, distinct Solana pool addresses, returns at most 100, and loads bounded snapshot batches. It exposes latest valid market fields, existing risk assessments, freshness, observation counts, and comparable latest-to-previous field changes. Zero and missing values are not substituted for one another. A first observation is a baseline, not a trend. Risk-category changes compare assessments built from the existing risk engine on progressively larger observation histories; this is market/liquidity monitoring, not continuous real-time monitoring or a smart-contract audit.

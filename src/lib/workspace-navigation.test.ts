@@ -8,12 +8,12 @@ describe("workspace navigation", () => {
       ["Discover Tokens", "/#discover"],
       ["Survival Intelligence", "/#survival"],
       ["Research Assistant", "/research"],
+      ["Watchlist", "/watchlist"],
     ]);
   });
 
   it("keeps unavailable destinations without a pretend route", () => {
     expect(workspaceDestinations.filter((item) => item.href === null).map((item) => item.label)).toEqual([
-      "Watchlist",
       "Intelligence Engine",
     ]);
   });
@@ -23,6 +23,7 @@ describe("workspace navigation", () => {
     expect(activeWorkspaceLabel("/", "#survival")).toBe("Survival Intelligence");
     expect(activeWorkspaceLabel("/", "")).toBe("Overview");
     expect(activeWorkspaceLabel("/research", "")).toBe("Research Assistant");
+    expect(activeWorkspaceLabel("/watchlist", "")).toBe("Watchlist");
   });
 
   it("builds an encoded pool detail route for search results", () => {
