@@ -2,6 +2,7 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
+import GlobalPoolSearch from "@/components/tokens/global-pool-search";
 import { ArrowLeft, Clipboard, ExternalLink, RefreshCw } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { PoolRiskAssessment } from "@/lib/risk/pool-risk";
@@ -220,8 +221,9 @@ export default function PoolDetailClient({ params }: { params: Promise<{ poolAdd
   return (
     <main className="min-h-screen bg-[#090c12] text-slate-100">
       <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#090c12]/95 px-5 py-4 backdrop-blur-xl md:px-8">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2 text-xs text-slate-400 hover:text-white"><ArrowLeft size={15} /> Dashboard</Link>
+          <GlobalPoolSearch className="order-3 w-full md:order-none md:w-72" />
           <button onClick={load} disabled={loading} className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300"><RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh</button>
         </div>
       </header>

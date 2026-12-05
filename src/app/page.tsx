@@ -2,6 +2,11 @@
 
 import LivePools from "@/components/tokens/live-pools";
 import PoolRiskIntelligence from "@/components/tokens/pool-risk-intelligence";
+import TrackedPoolDiscovery from "@/components/tokens/tracked-pool-discovery";
+import GlobalPoolSearch from "@/components/tokens/global-pool-search";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { activeWorkspaceLabel, workspaceDestinations } from "@/lib/workspace-navigation";
 
 import {
   Activity,
@@ -13,7 +18,6 @@ import {
   Eye,
   LayoutDashboard,
   Menu,
-  Search,
   ShieldAlert,
   Wallet,
   X,
@@ -85,13 +89,19 @@ function formatUsd(value: number): string {
 
 
 
-const navItems = [
-  { label: "Overview", icon: LayoutDashboard },
-  { label: "Discover Tokens", icon: Compass },
-  { label: "Survival Intelligence", icon: Activity },
-  { label: "Research Assistant", icon: Sparkles },
-  { label: "Watchlist", icon: Eye },
-];
+const navIcons = {
+  Overview: LayoutDashboard,
+  "Discover Tokens": Compass,
+  "Survival Intelligence": Activity,
+  "Research Assistant": Sparkles,
+  Watchlist: Eye,
+  "Intelligence Engine": Cpu,
+};
+
+const navItems = workspaceDestinations.map((destination) => ({
+  ...destination,
+  icon: navIcons[destination.label],
+}));
 
 function MetricCard({
   label,
@@ -119,6 +129,7 @@ function MetricCard({
 }
 
 export default function Home() {
+  const pathname = usePathname();
   const [activeNav, setActiveNav] = useState("Overview");
   const [mobileMenu, setMobileMenu] = useState(false);
   const [analytics, setAnalytics] = useState<AnalyticsOverview | null>(null);
@@ -127,6 +138,19 @@ export default function Home() {
   const [historyError, setHistoryError] = useState(false);
   const [survival, setSurvival] = useState<SurvivalResponse | null>(null);
   const [survivalError, setSurvivalError] = useState(false);
+
+  useEffect(() => {
+    function updateActiveNav() {
+      setActiveNav(activeWorkspaceLabel(window.location.pathname, window.location.hash));
+    }
+    updateActiveNav();
+    window.addEventListener("hashchange", updateActiveNav);
+    window.addEventListener("popstate", updateActiveNav);
+    return () => {
+      window.removeEventListener("hashchange", updateActiveNav);
+      window.removeEventListener("popstate", updateActiveNav);
+    };
+  }, [pathname]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -284,20 +308,21 @@ export default function Home() {
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const active = activeNav === item.label;
+                const itemClass = `flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ${active ? "bg-violet-500/15 text-violet-300" : "text-slate-400 hover:bg-white/[0.04] hover:text-white"}`;
+                if (item.href) {
+                  return (
+                    <Link key={item.label} href={item.href} onClick={() => { setActiveNav(item.label); setMobileMenu(false); }} aria-current={active ? "page" : undefined} className={itemClass}>
+                      <Icon size={18} />
+                      {item.label}
+                      {item.label === "Survival Intelligence" && <span className="ml-auto rounded-md bg-emerald-400/10 px-2 py-1 text-[9px] text-emerald-400">NEW</span>}
+                    </Link>
+                  );
+                }
                 return (
-                  <button
-                    key={item.label}
-                    onClick={() => {
-                      setActiveNav(item.label);
-                      setMobileMenu(false);
-                    }}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ${active ? "bg-violet-500/15 text-violet-300" : "text-slate-400 hover:bg-white/[0.04] hover:text-white"}`}
-                  >
+                  <button key={item.label} type="button" disabled title={`${item.label} is not available yet`} aria-label={`${item.label}, unavailable`} className={`${itemClass} cursor-not-allowed opacity-45`}>
                     <Icon size={18} />
                     {item.label}
-                    {item.label === "Survival Intelligence" && (
-                      <span className="ml-auto rounded-md bg-emerald-400/10 px-2 py-1 text-[9px] text-emerald-400">NEW</span>
-                    )}
+                    <span className="ml-auto text-[9px]">Unavailable</span>
                   </button>
                 );
               })}
@@ -309,10 +334,10 @@ export default function Home() {
               <Cpu size={17} />
               <span className="text-xs font-semibold">Intelligence Engine</span>
             </div>
-            <p className="text-xs leading-5 text-slate-400">Discover emerging tokens and understand their market behaviour.</p>
+            <p className="text-xs leading-5 text-slate-400">Research Assistant features are not available yet.</p>
             <div className="mt-4 flex items-center gap-2 text-[10px] text-emerald-400">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              Dashboard preview
+              Dashboard analytics
             </div>
           </div>
 
@@ -326,7 +351,7 @@ export default function Home() {
         </aside>
 
         <section className="min-w-0 flex-1">
-          <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between border-b border-white/[0.07] bg-[#090c12]/90 px-5 backdrop-blur-xl md:px-8">
+          <header className="sticky top-0 z-30 flex min-h-[72px] flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] bg-[#090c12]/90 px-5 py-3 backdrop-blur-xl md:flex-nowrap md:px-8">
             <div className="flex items-center gap-3">
               <button onClick={() => setMobileMenu(true)} className="text-slate-300 lg:hidden" aria-label="Open menu">
                 <Menu size={22} />
@@ -336,23 +361,19 @@ export default function Home() {
                 <h2 className="text-sm font-semibold text-white md:text-base">{activeNav}</h2>
               </div>
             </div>
-            <div className="flex items-center gap-2 md:gap-4">
-              <div className="hidden items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 md:flex">
-                <Search size={15} className="text-slate-500" />
-                <span className="text-xs text-slate-500">Search tokens...</span>
-                <span className="ml-5 text-[10px] text-slate-600">⌘ K</span>
-              </div>
-              <button aria-label="Notifications" className="rounded-xl border border-white/10 p-2 text-slate-400 hover:text-white">
+            <div className="order-3 flex w-full items-center gap-2 md:order-none md:w-auto md:gap-4">
+              <GlobalPoolSearch className="w-full md:w-72" />
+              <button disabled title="Notifications are not available yet" aria-label="Notifications unavailable" className="hidden rounded-xl border border-white/10 p-2 text-slate-500 md:block disabled:cursor-not-allowed">
                 <Bell size={17} />
               </button>
-              <button className="flex items-center gap-2 rounded-xl bg-violet-500 px-3 py-2 text-xs font-semibold text-white transition hover:bg-violet-400">
+              <button disabled title="Wallet connection is not available yet" className="hidden cursor-not-allowed items-center gap-2 rounded-xl bg-violet-500/40 px-3 py-2 text-xs font-semibold text-white/60 sm:flex">
                 <Wallet size={15} />
-                <span className="hidden sm:inline">Connect Wallet</span>
+                <span>Wallet unavailable</span>
               </button>
             </div>
           </header>
 
-          <div className="mx-auto max-w-[1500px] space-y-7 p-5 md:p-8">
+          <div id="overview" className="mx-auto max-w-[1500px] space-y-7 p-5 md:p-8">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div>
                 <div className="mb-2 flex items-center gap-2">
@@ -482,7 +503,7 @@ export default function Home() {
                 )}
               </div>
 
-              <div className="rounded-2xl border border-white/[0.07] bg-[#11151d] p-5 md:p-6">
+              <div id="survival" className="scroll-mt-24 rounded-2xl border border-white/[0.07] bg-[#11151d] p-5 md:p-6">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-semibold text-white">Survival Intelligence</p>
@@ -540,7 +561,10 @@ export default function Home() {
               </div>
             </div>
 
-            <LivePools />
+            <div id="discover" className="scroll-mt-24 space-y-5">
+              <TrackedPoolDiscovery />
+              <LivePools />
+            </div>
             <PoolRiskIntelligence />
 
             {metrics?.latestObservationAt && (
@@ -558,8 +582,8 @@ export default function Home() {
                   <p className="mt-1 text-xs leading-5 text-slate-400">Explore token activity, liquidity changes and emerging market patterns.</p>
                 </div>
               </div>
-              <button onClick={() => setActiveNav("Research Assistant")} className="flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-xs font-semibold text-slate-900 transition hover:bg-slate-200">
-                Explore research <Sparkles size={14} />
+              <button disabled title="Research Assistant is not available yet" className="flex cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-white/40 px-4 py-3 text-xs font-semibold text-slate-700">
+                Research Assistant unavailable <Sparkles size={14} />
               </button>
             </div>
 
