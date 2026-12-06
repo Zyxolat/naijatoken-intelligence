@@ -1,3 +1,7 @@
+## Public Demo Video
+
+[Watch NaijaToken Intelligence Demo (2:56)](https://youtu.be/mCRE-VwQ8N4)
+
 # NaijaToken Intelligence — 3-Minute Demonstration
 
 ## 0:00–0:30 — Problem and dashboard
