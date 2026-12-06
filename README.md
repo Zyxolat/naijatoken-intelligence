@@ -1,4 +1,7 @@
 # NaijaToken Intelligence
+[![Watch the Demo](https://img.youtube.com/vi/mCRE-VwQ8N4/0.jpg)](https://youtu.be/mCRE-VwQ8N4)
+
+**Demo video:** https://youtu.be/mCRE-VwQ8N4
 
 A Next.js dashboard for discovering Solana pools and analyzing stored pool observations with Supabase and CoinGecko/GeckoTerminal data. It addresses a practical research gap: emerging pools often have little dependable history, and missing observations are easily mistaken for failure or safety. NaijaToken Intelligence keeps provider discovery, stored evidence, and unknown outcomes distinct.
 
