@@ -72,7 +72,5 @@ Use only a pool, timestamp, metric, and risk value visible in the running produc
 
 ## Submission checklist
 
-- Written demonstration script: completed.
-- **Public demo video (YouTube, Loom, or X; maximum three minutes): TO BE ADDED BEFORE SUBMISSION.**
-
-The text above is a recording guide, not a public video and not evidence that the video requirement has been completed.
+- [x] Written demonstration script: completed.
+- [x] Public demo video (2:56): https://youtu.be/mCRE-VwQ8N4
